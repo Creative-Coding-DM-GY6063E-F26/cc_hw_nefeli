@@ -109,7 +109,6 @@ function loops(x, y, dist, angle){
 
     angle += 10;
   }
-
 }
 
 
