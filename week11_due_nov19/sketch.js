@@ -46,6 +46,10 @@ let target_string = ['κ', 'α', 'τ', 'ά', 'ρ', 'α', '.']; //κατάρα.
 let mapped_string = [];
 let points_array = [];
 
+//TO DO:
+//-> if continuing on this, change the colors back, but also add imagery, and make it so that all the circles move in accorange to mouse position
+// ^ they follow the mouse but are clamped to be within a certain range, use ending x,y, coords
+
 
 async function setup() {
   createCanvas(windowWidth, windowHeight);
