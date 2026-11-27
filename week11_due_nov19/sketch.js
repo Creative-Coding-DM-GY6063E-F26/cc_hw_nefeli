@@ -49,7 +49,7 @@ let points_array = [];
 //TO DO:
 //-> if continuing on this, change the colors back, but also add imagery, and make it so that all the circles move in accorange to mouse position
 // ^ they follow the mouse but are clamped to be within a certain range, use ending x,y, coords
-
+//note something going on with the random system for if there are more notifications than points, maybe something to do with the % in the looping system
 
 async function setup() {
   createCanvas(windowWidth, windowHeight);
