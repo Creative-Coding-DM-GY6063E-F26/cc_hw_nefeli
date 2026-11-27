@@ -68,7 +68,7 @@ async function setup() {
 
   buildLetter(); //maps the data to each letter in the target string
   notification(letterPoints());
-
+  
   // youtube = rgb(255, 0, 51);
   // instagram = rgb(253, 1, 186);
 
