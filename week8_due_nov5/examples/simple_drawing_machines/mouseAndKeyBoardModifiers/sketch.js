@@ -18,8 +18,11 @@ let useNoise = false;
 let noiseAmount = 100; // max distance (in pixels) noise can push a circle
 let noiseTime = 0;
 
+<<<<<<< HEAD
 let filtering = false;
 
+=======
+>>>>>>> c628acfb3ce45f610356c080c52730f62a17c7b6
 function setup() {
   createCanvas(windowWidth, windowHeight);
   background(220);
@@ -40,11 +43,14 @@ function draw() {
       noiseTime += 0.05;
     }
 
+<<<<<<< HEAD
     if (filtering){
       filter(INVERT);
     }
     filtering = false;
 
+=======
+>>>>>>> c628acfb3ce45f610356c080c52730f62a17c7b6
     circle(x, y, width * sizes[sizeIndex]);
   }
 }
@@ -65,6 +71,7 @@ function keyPressed() {
   if (key === 'l') {
     useNoise = !useNoise;
   }
+<<<<<<< HEAD
 
   if (key === 'f'){
     frameRate(10);
@@ -80,6 +87,9 @@ function keyPressed() {
 }
 
 
+=======
+}
+>>>>>>> c628acfb3ce45f610356c080c52730f62a17c7b6
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
 }

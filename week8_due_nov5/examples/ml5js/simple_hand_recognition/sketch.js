@@ -1,6 +1,7 @@
 let vid;
 let handPose;
 let hands = [];
+<<<<<<< HEAD
 let connections;
 
 let current_pose = alphabetDetection;
@@ -37,11 +38,25 @@ async function setup() {
   //font loader > add more as it keeps growing
   font_1 = await loadFont('./fonts/blackletter.ttf');
   font_2 = await loadFont('./fonts/mono.ttf');  //replace < incorrect file
+=======
+
+async function setup() {
+  createCanvas(windowWidth,windowHeight);
+
+  console.log("ml5 version:", ml5.version);
+  vid = createCapture(VIDEO); 
+  vid.size(320, 240);
+  vid.hide();
+  background(220);
+  handPose = await ml5.handPose();
+  handPose.detectStart(vid, gotHands);
+>>>>>>> c628acfb3ce45f610356c080c52730f62a17c7b6
 }
 
 
 function draw() {
   background(220);
+<<<<<<< HEAD
   // image(vid, 0, 0);
   // drawHands();
   // printLog();
@@ -66,6 +81,11 @@ function draw() {
 
 }
 
+=======
+}
+
+
+>>>>>>> c628acfb3ce45f610356c080c52730f62a17c7b6
 function gotHands(results, err) {
   if (err) {
     console.error(err);
@@ -77,6 +97,7 @@ function gotHands(results, err) {
   }
 }
 
+<<<<<<< HEAD
 function printLog(){
   console.log(hands);
 }
@@ -98,11 +119,14 @@ function drawHands(){
   }
 }
 
+=======
+>>>>>>> c628acfb3ce45f610356c080c52730f62a17c7b6
 function printFingerDataKey(){
   hands.forEach((hand, index) => {
     // each hand is an object, so Object.keys() gives us its property names
     // e.g. "keypoints", "handedness", "score", "index_finger_tip", ...
     for (let key of Object.keys(hand)) {
+<<<<<<< HEAD
       // console.log(index, key);
 
       //only does fingers not the thumb
@@ -677,4 +701,9 @@ function savedLetter(char, hand_pressed, x, y, text_size){
     return null;
   }
 
+=======
+      console.log(index, key);
+    }
+  });
+>>>>>>> c628acfb3ce45f610356c080c52730f62a17c7b6
 }
