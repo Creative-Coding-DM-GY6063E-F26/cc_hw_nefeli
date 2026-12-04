@@ -8,6 +8,9 @@ let imageModelURL = "https://teachablemachine.withgoogle.com/models/ZnQv71Bvj";
 let resultText;
 let classifier;
 let canvas;
+let input;
+let typed;
+let restart = false;
 
 
 // function preload() {
@@ -31,24 +34,41 @@ async function setup() {
 
   mCamera = createCapture(VIDEO, { flipped: true });
   mCamera.hide();
-  resultText = createP('sign an ASL alphabet letter and click the mouse');
+  resultText = createP('type your desired letter, sign an ASL alphabet letter and press space');
+  input = createInput('');
+  input.attribute('maxlength', '1');
+  input.position(0, 480);
 
   textSize(30);
 }
 
 function draw() {
   background(220);
-  // image(mCamera, 0, 0);
+  image(mCamera, 0, 0);
+
+  typed = input.value();
+  fill(255,0,255);
+  text(typed, 50, 50);
 
   // labels = "";
   // for (let i = 0; i < mResults.length; i++) {
   //   labels += mResults[i].label + " ";
   // }
   // text(labels, 0, height-50);
-  if (mouseIsPressed) {
-    classifyDrawing();
-  }
 
+}
+
+function keyPressed(){
+  if (keyCode == 32){
+    classifyDrawing();
+
+    if (restart == true){
+      input = createInput('');
+      input.attribute('maxlength', '1');
+      input.position(0, 480);
+      restart = false;
+    }
+  }
 }
 
 function classifyDrawing() {
@@ -71,5 +91,11 @@ function gotResult(results, error) {
   }
   console.log(output)
   resultText.html(output);
+
+  if (typed === results[0].label){
+    input = createInput('Letters match!');
+    restart = true;
+  }
+  return results[0].label;
 }
 
