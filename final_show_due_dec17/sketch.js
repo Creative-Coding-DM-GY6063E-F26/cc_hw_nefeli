@@ -5,7 +5,12 @@ let connections;
 
 let current_action;
 
+let lerp_pitch = 0;
+let lerp_yaw = 0;
+let lerp_roll = 0;
+
 let should_zoom = true;
+let zoom_amt = 0;
 let lerp_dist = 1;
 let lerp_zoom = 500;
 
@@ -21,9 +26,10 @@ async function setup() {
   // vid.hide();
   handPose = await ml5.handPose({ flipHorizontal: true });
   handPose.detectStart(vid, gotHands);
-
   connections = handPose.getConnections();  //lines between hand keypoints  
   setCamera(cam_1);
+
+  angleMode(DEGREES);
 
 }
 
@@ -46,11 +52,15 @@ function draw() {
 
   > map hand movements to controls: 
   >> one hand rotates x, one hand rotates y, DONE: distance between each hand zooms the main object into a camera
+
+  !! changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
+
   >> ^uses pinch or hand rotation for rotation ?
   >> maybe add pinch thing changes it back to orbit control and stops hand movement
   >> DONE: scale hand movemements relative to how far from the camera you are so movement clamps stay consistent > wrist to middle mcp
   >> hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
-  >> CHANGING -> all rotation handled by one hand hand[0] using keypoints3D
+  >> CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
+  >> ^ do i use this 3D matrix to rotate the camera or the object ?
 
   >> slerp > use for instantiating new cameras for multiple camera movement
   */
@@ -59,89 +69,105 @@ function draw() {
   //make event handler here
 
   if (should_zoom){ //change this depending on whether or not zoom is clamped with other movement(in envent handler)
-    zoom();
+    zoom_amt = zoom();
   }
 
   //pause zoom when rotating -> use current action var
   // rotation_x -> first hand
-  rotation();
+  let mov_vectors = hand_vectors(hands[0]);
+
+  if (mov_vectors){
+    // yaw good
+
+    let yaw = atan2(mov_vectors.normal.x, mov_vectors.normal.z);
+    let pitch = asin(-mov_vectors.normal.y);
+    let roll = atan2(mov_vectors.right.y, mov_vectors.up.y);
+
+    // lerp_pitch = lerp(lerp_pitch, pitch, 0.008);
+    let mapped_yaw = map(yaw, 20, 150, 0, 360, true);
+    let mapped_pitch = map(pitch, -20, 20, 0, 360, true);
+    lerp_yaw = lerp(lerp_yaw, mapped_yaw, 0.01);
+    lerp_pitch = lerp(lerp_pitch, mapped_pitch, 0.01);
+
+  }
 
   normalMaterial();
+  // box();
+
+  push();
+  translate(0, 0, zoom_amt);
+  rotateY(lerp_yaw);
+  rotateX(lerp_pitch);
+  // rotateZ(lerp_roll);
   box();
+  pop();
 
 }
 
-function rotation(){
-  if (hands){
-    //primary hand signal needs to go here > UI / HUD update
-    let hand = hands[0];
+function hand_vectors(hand){
+  if (hand) {
+    // UNITS ARE IN METERS NO LONGER PIXELS FOR COORD 3D : origin is average of knuckles not center of canvas
 
-  }
+    // let points_3D = hand.keypoints3D; //keypoints 3D still will return all of the keypoints normally under the same name but w a z
+    // console.log("POINTS_3D ARRAY: " + points_3D);
+    // check
+    // console.log("WRIST FROM KEYPOINTS3D ARRAY: " + hand.keypoints3D[0].x);
+    // console.log("WRIST FROM OBJECT: " + hand.wrist.x3D); << same deal
 
-}
+    // vector from origin to points
+    let wrist_vector = createVector(hand.wrist.x3D, hand.wrist.y3D, hand.wrist.z3D);
+    let middle_vector = createVector(hand.middle_finger_mcp.x3D, hand.middle_finger_mcp.y3D, hand.middle_finger_mcp.z3D);
+    let index_vector = createVector(hand.index_finger_mcp.x3D, hand.index_finger_mcp.y3D, hand.index_finger_mcp.z3D);
+    let pinky_vector = createVector(hand.pinky_finger_mcp.x3D, hand.pinky_finger_mcp.y3D, hand.pinky_finger_mcp.z3D);
 
-function gotHands(results, err) {
-  if (err) {
-    console.error(err);
-    return;
-  }
-  if(results.length > 0){
-    hands = results;
-    printFingerDataKey();
-  }
-}
-
-function printLog(){
-  console.log(hands);
-  console.log(hands.length);
-}
-
-function drawHands(){
-  for (let i = 0; i < hands.length; i++) {
-    let hand = hands[i];
-    for (let j = 0; j < hand.keypoints.length; j++) {
-      let keypoint = hand.keypoints[j];
-
-      fill(255, 0, 255, 50); //color and look of circles
-      noStroke();
-
-      let draw_x = map(keypoint.x, 0, vid.width, width, 0);
-      circle(keypoint.x, keypoint.y, 10);
+    let up_vector = p5.Vector.sub(middle_vector, wrist_vector).normalize();
+    let side_vector = p5.Vector.sub(index_vector, pinky_vector).normalize();
+    let normal_vector;
+    //right hand = hand[0];
+    if (hand.handedness == "right"){
+      normal_vector = p5.Vector.cross(up_vector, side_vector).normalize();
     }
+    //left hand = hand[0]
+    else{
+      normal_vector = p5.Vector.cross(side_vector, up_vector).normalize();
+    }
+    let right_vector = p5.Vector.cross(normal_vector, up_vector).normalize();
+    // up,right,normal = y,x,z respectively on the hand
     
+    // console.log("UP VECTOR: " + up_vector);
+    // console.log("UP VECTOR: " + up_vector.x);
+    // console.log("RIGHT VECTOR: " + right_vector);
+    // console.log("NORMAL VECTOR: " + normal_vector);
+
+    // access with obj.up.x obj.up.y obj.up.z etc.
+    return { right: right_vector, up: up_vector, normal: normal_vector };
   }
-}
-
-function printFingerDataKey(){
-  hands.forEach((hand, index) => {
-    // each hand is an object, so Object.keys() gives us its property names
-    // e.g. "keypoints", "handedness", "score", "index_finger_tip", ...
-    for (let key of Object.keys(hand)) {
-      // console.log(index, key);
-
-      //only does fingers not the thumb
-      if (key.includes("finger")){
-        let finger = hand[key];
-
-        //print coords
-        // console.log("finger: ", key, "x: ", finger.x, "y: ", finger.y, "z: ", finger.z);
-        // circle(finger.x, finger.y, 20);
-      }
-    }
-  });
+  return null;
 }
 
 function zoom(){
   let zoom_amt = normalize_var(hand_distance());
   if (zoom_amt){
     //clamp it based on size of main_scene -> do this based on final object / change specs
-    let mapped_zoom = map(zoom_amt, 1.5, 4.0, 700, 120);
-    if (mapped_zoom < 120){
+    // let mapped_zoom = map(zoom_amt, 1.5, 4.0, 700, 120); <- for affecting camera
+    // if (mapped_zoom < 120){
+    //   mapped_zoom = 120;
+    // }
+
+    let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 700); //for affecting object -> clamp will change
+    if (mapped_zoom > 670){
+      mapped_zoom = 670;
+    }
+    else if (mapped_zoom < 120){
       mapped_zoom = 120;
     }
     lerp_zoom = lerp(lerp_zoom, mapped_zoom, 0.10);
     // console.log("MAPPED ZOOM : " + mapped_zoom);
-    cam_1.setPosition(0, 0, lerp_zoom);
+    
+    // NO LONGER AFFECTING CAMERA ONLY OBJECT
+    // cam_1.setPosition(0, 0, lerp_zoom);
+
+    return lerp_zoom;
   }
 }
 
@@ -211,8 +237,8 @@ function palmPoint(hand){
   }
   // console.log("SURROUNDING POINT SUM X: " + sum_x);
   // console.log("SURROUNDING POINT SUM Y: " + sum_y);
-  let average_x = sum_x / surrounding.length
-  let average_y = sum_y / surrounding.length
+  let average_x = sum_x / surrounding.length;
+  let average_y = sum_y / surrounding.length;
 
   return { x: average_x, y: average_y };
     
@@ -254,3 +280,71 @@ function controlSpecs(hand){
 function mousePressed(){
   noLoop();
 }
+
+function gotHands(results, err) {
+  if (err) {
+    console.error(err);
+    return;
+  }
+  if(results.length > 0){
+    hands = results;
+    printFingerDataKey();
+  }
+}
+
+function printLog(){
+  console.log(hands);
+  console.log(hands.length);
+}
+
+function drawHands(){
+  for (let i = 0; i < hands.length; i++) {
+    let hand = hands[i];
+    for (let j = 0; j < hand.keypoints.length; j++) {
+      let keypoint = hand.keypoints[j];
+
+      fill(255, 0, 255, 50); //color and look of circles
+      noStroke();
+
+      let draw_x = map(keypoint.x, 0, vid.width, width, 0);
+      circle(keypoint.x, keypoint.y, 10);
+    }
+  }
+}
+
+function printFingerDataKey(){
+  hands.forEach((hand, index) => {
+    // each hand is an object, so Object.keys() gives us its property names
+    // e.g. "keypoints", "handedness", "score", "index_finger_tip", ...
+    for (let key of Object.keys(hand)) {
+      // console.log(index, key);
+
+      //only does fingers not the thumb
+      if (key.includes("finger")){
+        let finger = hand[key];
+
+        //print coords
+        // console.log("finger: ", key, "x: ", finger.x, "y: ", finger.y, "z: ", finger.z);
+        // circle(finger.x, finger.y, 20);
+      }
+    }
+  });
+}
+
+
+/* GRAVEYARD:
+In draw -> based on the hand information
+  if (mov_vectors){
+    lerp_right = p5.Vector.lerp(lerp_right, mov_vectors.right, 0.005);
+    lerp_up = p5.Vector.lerp(lerp_up, mov_vectors.up, 0.005);
+    lerp_normal = p5.Vector.lerp(lerp_normal, mov_vectors.normal, 0.005);
+  }
+  if (mov_vectors){
+    applyMatrix(
+      mov_vectors.right.x, mov_vectors.right.y, mov_vectors.right.z, 0,
+      mov_vectors.up.x, mov_vectors.up.y, mov_vectors.up.z, 0,
+      mov_vectors.normal.x, mov_vectors.normal.y, mov_vectors.normal.z, 0,
+      0, 0, 0, 1
+    );
+  }
+*/
