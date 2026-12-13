@@ -73,7 +73,7 @@ function draw() {
 
 function rotation(){
   if (hands){
-    //primary hand signal needs to go here
+    //primary hand signal needs to go here > UI / HUD update
     let hand = hands[0];
 
   }
