@@ -75,6 +75,10 @@ function draw() {
   //camera 1 is at default settings, front view not zoomed in, not using frustum here < will warp dimensions
   //make event handler here
 
+  //^ change event handler to while left hand stays still or hand[1] or whatever, not while the hand distance -> or hand distance done moving  so should zoom
+  // contd. == false, then while the left hand doesn't move a ton, stay false, and run rotation if the right hand is moving. instead of passing one parameter, distance
+  // contdd pass left and right hand positions and then calculate the distance inside check zoom, but then have both parameters for seeing if left or right is moving in the object array
+
   console.log("should zoom: " + should_zoom);
   zoom_amt = zoom();
   obj_rotation();
