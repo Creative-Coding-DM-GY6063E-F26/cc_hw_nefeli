@@ -54,7 +54,7 @@ function draw() {
   background(220);
   // image(vid, 0, 0);
   // drawHands();
-  // printLog();
+  printLog();
 
   controlSpecs();
   handPress(current_pose());
@@ -605,6 +605,8 @@ function alphabetDetection(){
 function controlSpecs(hand){
   if (hands.length > 1){
     let hand = hands[1];
+    console.log("PRINT HANDS AT 1: " + hands[1])
+    // let hand_0 = hands[0];
     for (let i = 0; i < hand.keypoints.length; i++){
       fill(255, 0 , 255, 100);
       noStroke();
