@@ -3,8 +3,7 @@ let handPose;
 let hands = [];
 let connections;
 
-let current_action;
-
+let should_rotate = true;
 let lerp_pitch = 0;
 let lerp_yaw = 0;
 let lerp_roll = 0;
@@ -13,6 +12,14 @@ let should_zoom = true;
 let zoom_amt = 0;
 let lerp_dist = 1;
 let lerp_zoom = 500;
+
+let time_period = 1000;
+let cooldown = 500;
+let threshold = 100;
+let last_check = 0;
+let previous_dists = [];
+
+let current_action = null;
 
 
 async function setup() {
@@ -68,40 +75,40 @@ function draw() {
   //camera 1 is at default settings, front view not zoomed in, not using frustum here < will warp dimensions
   //make event handler here
 
-  if (should_zoom){ //change this depending on whether or not zoom is clamped with other movement(in envent handler)
-    zoom_amt = zoom();
-  }
-
+  console.log("should zoom: " + should_zoom);
+  zoom_amt = zoom();
+  obj_rotation();
   //pause zoom when rotating -> use current action var
-  // rotation_x -> first hand
-  let mov_vectors = hand_vectors(hands[0]);
-
-  if (mov_vectors){
-    // yaw good
-
-    let yaw = atan2(mov_vectors.normal.x, mov_vectors.normal.z);
-    let pitch = asin(-mov_vectors.normal.y);
-    let roll = atan2(mov_vectors.right.y, mov_vectors.up.y);
-
-    // lerp_pitch = lerp(lerp_pitch, pitch, 0.008);
-    let mapped_yaw = map(yaw, 20, 150, 0, 360, true);
-    let mapped_pitch = map(pitch, -20, 20, 0, 360, true);
-    lerp_yaw = lerp(lerp_yaw, mapped_yaw, 0.01);
-    lerp_pitch = lerp(lerp_pitch, mapped_pitch, 0.01);
-
-  }
 
   normalMaterial();
   // box();
 
   push();
-  translate(0, 0, zoom_amt);
+  if (should_zoom){
+    translate(0, 0, zoom_amt);
+  }
   rotateY(lerp_yaw);
   rotateX(lerp_pitch);
   // rotateZ(lerp_roll);
   box();
   pop();
 
+}
+
+function obj_rotation(){
+  // rotation_x -> first hand
+  let mov_vectors = hand_vectors(hands[0]);
+
+  if (mov_vectors){
+    let yaw = atan2(mov_vectors.normal.x, mov_vectors.normal.z);
+    let pitch = asin(-mov_vectors.normal.y);
+    let roll = atan2(mov_vectors.right.y, mov_vectors.up.y);
+
+    let mapped_yaw = map(yaw, 20, 150, 0, 360, true);
+    let mapped_pitch = map(pitch, -20, 20, 0, 360, true);
+    lerp_yaw = lerp(lerp_yaw, mapped_yaw, 0.01);
+    lerp_pitch = lerp(lerp_pitch, mapped_pitch, 0.01);
+  }
 }
 
 function hand_vectors(hand){
@@ -204,13 +211,42 @@ function hand_distance(){
     let palm_1 = palmPoint(hand_1);
     let palm_2 = palmPoint(hand_2);
     
+    let now = millis();
     let hand_distance = dist(palm_1.x, palm_1.y, palm_2.x, palm_2.y);
-    // console.log("---------HAND DISTANCE: " + hand_distance);
+    previous_dists.push({ dist: hand_distance, time: now });
+    check_zoom(now);
+       
+    console.log("---------HAND DISTANCE: " + hand_distance);
 
     lerp_dist = lerp(lerp_dist, hand_distance, 0.1);
     return lerp_dist;
   }
   return null;
+}
+
+function check_zoom(now){
+  // console.log("PREVIOUS DISTANCES: " + previous_dists);
+  previous_dists = previous_dists.filter(index => now - index.time <= time_period);
+  // console.log("PREVIOUS DISTANCES AFTER MAPPING: " + previous_dists);
+  if (previous_dists.length > 2) {
+    let distances_list = previous_dists.map(i => i.dist);
+    let min_dist = min(distances_list);
+    let max_dist = max(distances_list);
+    let range = max_dist - min_dist;
+    console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
+    console.log("THIS IS NOW: " + now);
+    console.log("THIS IS LAST_CHECK: " + last_check);
+    if (range < threshold && now - last_check > cooldown){
+
+      last_check = now;
+      previous_dists = [];
+      should_zoom = false;
+      console.log("no movement detected -> no zoom");
+    }
+    else {
+      should_zoom = true;
+    }
+  }
 }
 
 function palmPoint(hand){
