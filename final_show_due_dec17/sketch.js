@@ -27,6 +27,27 @@ let is_pinched = false;
 let current_action_left = null;
 let current_action_right = null;
 
+/*
+TO DO:
+UI biz
+> use signals from specific things to narrate what is happening and which hand to use for what pre sketch starting or before hands go up
+
+> map hand movements to controls: 
+>> DONE: one hand rotates x, one hand rotates y, DONE: distance between each hand zooms the main object into a camera
+
+!! DONE: changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
+
+>> ^uses pinch or hand rotation for rotation ?
+>> maybe add pinch thing changes it back to orbit control and stops hand movement
+>> DONE: scale hand movemements relative to how far from the camera you are so movement clamps stay consistent > wrist to middle mcp
+>> hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
+>> CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
+>> ^ do i use this 3D matrix to rotate the camera or the object ?
+
+>> slerp > use for instantiating new cameras for multiple camera movement
+*/
+
+
 async function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
   cam_1 = createCamera() //create multiple cameras if you want to rapidly switch views between camera systems
@@ -45,7 +66,6 @@ async function setup() {
 
 }
 
-
 function draw() {
   background(255, 255, 255);
   
@@ -56,26 +76,6 @@ function draw() {
   pop();
 
   // orbitControl(); //change this to hand movements using rotate x, y, zoom etc.
-
-  /*
-  TO DO:
-  UI biz
-  > use signals from specific things to narrate what is happening and which hand to use for what pre sketch starting or before hands go up
-
-  > map hand movements to controls: 
-  >> DONE: one hand rotates x, one hand rotates y, DONE: distance between each hand zooms the main object into a camera
-
-  !! DONE: changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
-
-  >> ^uses pinch or hand rotation for rotation ?
-  >> maybe add pinch thing changes it back to orbit control and stops hand movement
-  >> DONE: scale hand movemements relative to how far from the camera you are so movement clamps stay consistent > wrist to middle mcp
-  >> hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
-  >> CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
-  >> ^ do i use this 3D matrix to rotate the camera or the object ?
-
-  >> slerp > use for instantiating new cameras for multiple camera movement
-  */
 
   //camera 1 is at default settings, front view not zoomed in, not using frustum here < will warp dimensions
   //make event handler here
