@@ -88,23 +88,49 @@ function draw() {
   }
   //pause zoom when rotating -> use current action var
 
+  let is_pinched = pinch(hands[1]);
+
   let rotation = obj_rotation();
   // pulling back to origin
   lerp_yaw = lerp(lerp_yaw, original_y_rot, 0.05);
   lerp_pitch = lerp(lerp_pitch, original_x_rot, 0.05);
 
-
-  normalMaterial();
-  // box();
-
   push();
+
   translate(0, 0, zoom_amt);
   rotateY(lerp_yaw);
   rotateX(lerp_pitch);
   // rotateZ(lerp_roll);
+  
+  normalMaterial();
   box();
   pop();
 
+}
+
+function pinch(hand){
+  if (hand){
+    let index_finger =  hand.index_finger_tip;
+    let thumb = hand.thumb_tip;
+
+    let point_x = (index_finger.x + thumb.x) / 2;
+    let point_y = (index_finger.y + thumb.y) / 2;
+   
+    push();
+    translate(-width / 2, -height / 2);
+    let pinch = dist(index_finger.x, index_finger.y, thumb.x, thumb.y);
+    stroke(255, 0, 255, 100);
+    line(index_finger.x, index_finger.y, thumb.x, thumb.y);
+    pop();
+
+    if(pinch < 30){
+      return true;
+    }
+    else{
+      return false;
+    }
+  }
+  return null;
 }
 
 function obj_rotation(){
