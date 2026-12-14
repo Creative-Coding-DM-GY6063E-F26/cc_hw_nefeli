@@ -4,6 +4,8 @@ let hands = [];
 let connections;
 
 let should_rotate = true;
+let original_x_rot = 0;
+let original_y_rot = 0;
 let lerp_pitch = 0;
 let lerp_yaw = 0;
 let lerp_roll = 0;
@@ -13,14 +15,14 @@ let zoom_amt = 0;
 let lerp_dist = 1;
 let lerp_zoom = 500;
 
+let now;
 let time_period = 1000;
-let cooldown = 500;
+let cooldown = 5000;
 let threshold = 100;
 let last_check = 0;
 let previous_dists = [];
 
 let current_action = null;
-
 
 async function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
@@ -30,7 +32,7 @@ async function setup() {
   console.log("ml5 version:", ml5.version);
   vid = createCapture(VIDEO, { flipped: true });  //makes it so that it is mirror
   vid.size(width, height);
-  // vid.hide();
+  vid.hide();
   handPose = await ml5.handPose({ flipHorizontal: true });
   handPose.detectStart(vid, gotHands);
   connections = handPose.getConnections();  //lines between hand keypoints  
@@ -58,9 +60,9 @@ function draw() {
   > use signals from specific things to narrate what is happening and which hand to use for what pre sketch starting or before hands go up
 
   > map hand movements to controls: 
-  >> one hand rotates x, one hand rotates y, DONE: distance between each hand zooms the main object into a camera
+  >> DONE: one hand rotates x, one hand rotates y, DONE: distance between each hand zooms the main object into a camera
 
-  !! changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
+  !! DONE: changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
 
   >> ^uses pinch or hand rotation for rotation ?
   >> maybe add pinch thing changes it back to orbit control and stops hand movement
@@ -79,18 +81,24 @@ function draw() {
   // contd. == false, then while the left hand doesn't move a ton, stay false, and run rotation if the right hand is moving. instead of passing one parameter, distance
   // contdd pass left and right hand positions and then calculate the distance inside check zoom, but then have both parameters for seeing if left or right is moving in the object array
 
-  console.log("should zoom: " + should_zoom);
-  zoom_amt = zoom();
-  obj_rotation();
+  // console.log("should zoom: " + should_zoom);
+  
+  if(should_zoom){
+    zoom_amt = zoom();
+  }
   //pause zoom when rotating -> use current action var
+
+  let rotation = obj_rotation();
+  // pulling back to origin
+  lerp_yaw = lerp(lerp_yaw, original_y_rot, 0.05);
+  lerp_pitch = lerp(lerp_pitch, original_x_rot, 0.05);
+
 
   normalMaterial();
   // box();
 
   push();
-  if (should_zoom){
-    translate(0, 0, zoom_amt);
-  }
+  translate(0, 0, zoom_amt);
   rotateY(lerp_yaw);
   rotateX(lerp_pitch);
   // rotateZ(lerp_roll);
@@ -108,10 +116,17 @@ function obj_rotation(){
     let pitch = asin(-mov_vectors.normal.y);
     let roll = atan2(mov_vectors.right.y, mov_vectors.up.y);
 
-    let mapped_yaw = map(yaw, 20, 150, 0, 360, true);
-    let mapped_pitch = map(pitch, -20, 20, 0, 360, true);
-    lerp_yaw = lerp(lerp_yaw, mapped_yaw, 0.01);
-    lerp_pitch = lerp(lerp_pitch, mapped_pitch, 0.01);
+    let mapped_yaw = map(yaw, 40, 150, -270, 270, true);
+    let mapped_pitch = map(pitch, -20, 40, 270, -270, true);
+    lerp_yaw = lerp(lerp_yaw, mapped_yaw, 0.005);
+    lerp_pitch = lerp(lerp_pitch, mapped_pitch, 0.005);
+
+    if (lerp_yaw > lerp_pitch){
+      return ({ full: lerp_yaw, dampen: lerp_pitch });
+    }
+    else{
+      return ({ full: lerp_pitch, dampen: lerp_yaw });
+    }
   }
 }
 
@@ -164,7 +179,6 @@ function zoom(){
     // if (mapped_zoom < 120){
     //   mapped_zoom = 120;
     // }
-
     let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 700); //for affecting object -> clamp will change
     if (mapped_zoom > 670){
       mapped_zoom = 670;
@@ -195,7 +209,7 @@ function normalize_var(distance){
     // console.log("av palm size -> dist from cam: " + av_palm_size);
 
     let normal_dist = distance / av_palm_size;
-    console.log("normalized distance: " + normal_dist);
+    // console.log("normalized distance: " + normal_dist);
     // average range = 1.5 -> 5.5
     return normal_dist;
   }
@@ -215,11 +229,12 @@ function hand_distance(){
     let palm_1 = palmPoint(hand_1);
     let palm_2 = palmPoint(hand_2);
     
-    let now = millis();
     let hand_distance = dist(palm_1.x, palm_1.y, palm_2.x, palm_2.y);
+    now = millis();
     previous_dists.push({ dist: hand_distance, time: now });
-    check_zoom(now);
-       
+    if (now > 10000){ // don't start immediately -> can change this to a bool at somepoint based on hand gestures
+      check_zoom(now);
+    }
     console.log("---------HAND DISTANCE: " + hand_distance);
 
     lerp_dist = lerp(lerp_dist, hand_distance, 0.1);
@@ -230,16 +245,16 @@ function hand_distance(){
 
 function check_zoom(now){
   // console.log("PREVIOUS DISTANCES: " + previous_dists);
-  previous_dists = previous_dists.filter(index => now - index.time <= time_period);
+  previous_dists = previous_dists.filter(i => now - i.time <= time_period);
   // console.log("PREVIOUS DISTANCES AFTER MAPPING: " + previous_dists);
-  if (previous_dists.length > 2) {
+  if (previous_dists.length > 5) {
     let distances_list = previous_dists.map(i => i.dist);
     let min_dist = min(distances_list);
     let max_dist = max(distances_list);
     let range = max_dist - min_dist;
-    console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
-    console.log("THIS IS NOW: " + now);
-    console.log("THIS IS LAST_CHECK: " + last_check);
+    // console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
+    // console.log("THIS IS NOW: " + now);
+    // console.log("THIS IS LAST_CHECK: " + last_check);
     if (range < threshold && now - last_check > cooldown){
 
       last_check = now;
@@ -254,7 +269,6 @@ function check_zoom(now){
 }
 
 function palmPoint(hand){
-
   let sum_x = 0;
   let sum_y = 0;
   let surrounding = [
@@ -264,7 +278,6 @@ function palmPoint(hand){
     hand.ring_finger_mcp,
     hand.pinky_finger_mcp
   ];
-
   // print("SURROUNDING ARRAY: " + surrounding);
 
   for (let i = 0; i < surrounding.length; i ++){
@@ -281,7 +294,6 @@ function palmPoint(hand){
   let average_y = sum_y / surrounding.length;
 
   return { x: average_x, y: average_y };
-    
 }
 
 function controlSpecs(hand){
@@ -296,7 +308,7 @@ function controlSpecs(hand){
       // textSize(10);
       // text(i, keypoint.x, keypoint.y);
     }
-    let index_finger =  hand.index_finger_tip;
+    let index_finger = hand.index_finger_tip;
     let thumb = hand.thumb_tip;
 
     let point_x = (index_finger.x + thumb.x) / 2;
