@@ -22,7 +22,10 @@ let threshold = 100;
 let last_check = 0;
 let previous_dists = [];
 
-let current_action = null;
+let is_pinched = false;
+
+let current_action_left = null;
+let current_action_right = null;
 
 async function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
@@ -86,15 +89,17 @@ function draw() {
   if(should_zoom){
     zoom_amt = zoom();
   }
-  //pause zoom when rotating -> use current action var
-
-  let is_pinched = pinch(hands[1]);
+  else if (should_zoom == false && is_pinched == true){
+    should_zoom = true;
+  }
+  is_pinched = pinch(hands[1]);
 
   let rotation = obj_rotation();
   // pulling back to origin
   lerp_yaw = lerp(lerp_yaw, original_y_rot, 0.05);
   lerp_pitch = lerp(lerp_pitch, original_x_rot, 0.05);
 
+  
   push();
 
   translate(0, 0, zoom_amt);
@@ -104,6 +109,7 @@ function draw() {
   
   normalMaterial();
   box();
+
   pop();
 
 }
