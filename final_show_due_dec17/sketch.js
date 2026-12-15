@@ -3,6 +3,9 @@ let handPose;
 let hands = [];
 let connections;
 
+let models = [];
+let objs = [];
+
 let should_rotate = true;
 let original_x_rot = 0;
 let original_y_rot = 0;
@@ -71,6 +74,20 @@ async function setup() {
   start_position = createVector(0, 0, 0);
   end_position = createVector(100, 200, 150);
 
+  objs[0] = await loadModel('./models/ico_0.obj');
+  objs[1] = await loadModel('./models/ico_1.obj');
+  objs[2] = await loadModel('./models/ico_2.obj');
+
+  modelsPopulator(objs[0]);
+}
+
+function modelsPopulator(model){
+  console.log("objects array: " + objs);
+  console.log("object passed: " + model);
+  //test -> no texture yet
+  // models[1] = new Model(objs[1], createVector(0,0,0), createVector(123,560,50), 40);
+  // models[2] = new Model(objs[2], createVector(0,0,0), createVector(103,250,600), 70);
+
 }
 
 function draw() {
@@ -83,7 +100,7 @@ function draw() {
   pop();
 
   // orbitControl(); //change this to hand movements using rotate x, y, zoom etc.
-
+  
   //camera 1 is at default settings, front view not zoomed in, not using frustum here < will warp dimensions
   //make event handler here
 
@@ -116,10 +133,28 @@ function draw() {
   // rotateZ(lerp_roll);
   
   normalMaterial();
-  box();
+  scale(3);
+
+  // models.forEach((model, index) => {
+  //   // let current_position = 
+
+  // });
+  model(models[0]);
+  // model(models[1]);
+  // model(models[2]);
 
   pop();
 
+}
+
+class Model{
+  constructor(model, origin, target, speed, texture) {
+    this.model = model;
+    this.texture = texture;
+    this.origin = origin;
+    this.target = target;
+    this.speed = speed;
+  }
 }
 
 function pinch(hand){
@@ -371,6 +406,10 @@ function controlSpecs(hand){
 
 function mousePressed(){
   noLoop();
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
 }
 
 function gotHands(results, err) {
