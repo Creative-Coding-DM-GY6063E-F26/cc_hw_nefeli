@@ -22,7 +22,11 @@ let threshold = 100;
 let last_check = 0;
 let previous_dists = [];
 
-let is_pinched = false;
+let left_is_pinched = false;
+let right_is_pinch = false;
+let animate = false;
+let start_position;
+let end_position;
 
 let current_action_left = null;
 let current_action_right = null;
@@ -64,6 +68,9 @@ async function setup() {
 
   angleMode(DEGREES);
 
+  start_position = createVector(0, 0, 0);
+  end_position = createVector(100, 200, 150);
+
 }
 
 function draw() {
@@ -89,16 +96,17 @@ function draw() {
   if(should_zoom){
     zoom_amt = zoom();
   }
-  else if (should_zoom == false && is_pinched == true){
+  else if (should_zoom == false && left_is_pinched == true){
     should_zoom = true;
   }
-  is_pinched = pinch(hands[1]);
+  left_is_pinched = pinch(hands[1]);
+
+
 
   let rotation = obj_rotation();
   // pulling back to origin
   lerp_yaw = lerp(lerp_yaw, original_y_rot, 0.05);
   lerp_pitch = lerp(lerp_pitch, original_x_rot, 0.05);
-
   
   push();
 
