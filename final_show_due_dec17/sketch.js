@@ -1,0 +1,596 @@
+let vid;
+let handPose;
+let hands = [];
+let connections;
+
+let models = [];
+let objs = [];
+
+let should_rotate = false;
+let rotation = 0;
+let original_x_rot = 0;
+let original_y_rot = 0;
+let lerp_pitch = 0;
+let lerp_yaw = 0;
+let lerp_roll = 0;
+
+let should_zoom = true;
+let zoom_amt = 0;
+let lerp_dist = 1;
+let lerp_zoom = 500;
+
+let now;
+let time_period = 2000;
+let cooldown = 2000;
+let threshold = 50;
+let last_check = 0;
+let previous_dists = [];
+
+let left_is_pinched = false;
+let right_is_pinch = false;
+let animate = false;
+let start_position;
+let end_position;
+
+let current_action_left = null;
+let current_action_right = null;
+
+/*
+TO DO:
+UI biz
+> use signals from specific things to narrate what is happening and which hand to use for what pre sketch starting or before hands go up
+
+> map hand movements to controls: 
+>> DONE: one hand rotates x, one hand rotates y, DONE: distance between each hand zooms the main object into a camera
+
+!! DONE: changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
+
+>> ^uses pinch or hand rotation for rotation ?
+>> maybe add pinch thing changes it back to orbit control and stops hand movement
+>> DONE: scale hand movemements relative to how far from the camera you are so movement clamps stay consistent > wrist to middle mcp
+>> hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
+>> CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
+>> ^ do i use this 3D matrix to rotate the camera or the object ?
+
+>> slerp > use for instantiating new cameras for multiple camera movement
+*/
+
+class Component{
+  constructor(geometry, origin, target, speed, max_size, texture) {
+    this.geometry = geometry;
+    this.origin = origin;
+    this.target = target;
+    this.speed = speed;
+    this.max_size = max_size;
+    this.texture = texture;
+
+  }
+
+  display(){
+    push();
+    model(this.geometry);
+    pop();
+  }
+
+  animate_forward(){
+    push();
+    
+    pop();
+  }
+
+  animate_backward(){
+    push();
+
+    pop();
+  }
+}
+
+async function setup() {
+  createCanvas(windowWidth, windowHeight, WEBGL);
+  cam_1 = createCamera() //create multiple cameras if you want to rapidly switch views between camera systems
+
+  // hand pose things
+  console.log("ml5 version:", ml5.version);
+  vid = createCapture(VIDEO, { flipped: true });  //makes it so that it is mirror
+  vid.size(width, height);
+  vid.hide();
+  handPose = await ml5.handPose({ flipHorizontal: true });
+  handPose.detectStart(vid, gotHands);
+  connections = handPose.getConnections();  //lines between hand keypoints  
+  setCamera(cam_1);
+
+  angleMode(DEGREES);
+  rectMode(CENTER);
+
+  start_position = createVector(0, 0, 0);
+  end_position = createVector(100, 200, 150);
+
+  objs[0] = await loadModel('./models/ico_0.obj');
+  objs[1] = await loadModel('./models/ico_1.obj');
+  objs[2] = await loadModel('./models/ico_2.obj');
+
+  modelsPopulator();
+}
+
+function modelsPopulator(){
+  // console.log("objects array: " + objs);
+  // console.log("object passed: " + model);
+  //test -> no texture yet
+
+  // dont do for each, can't customize the target vector unless weird math or already stored in the class
+  models.push(new Component((objs[0]), createVector(0,0,0), createVector(50,50,50)));
+  models.push(new Component((objs[1]), createVector(0,0,0), createVector(50,50,50)));
+  models.push(new Component((objs[2]), createVector(0,0,0), createVector(50,50,50)));
+
+}
+
+function draw() {
+  background(255, 255, 255);
+  
+  push();
+  translate(-width / 2, -height / 2); // remember tht 2D and 3D have different origins
+  drawHands();
+  rotationArea();
+  // printLog();
+  pop();
+
+  // orbitControl(); //change this to hand movements using rotate x, y, zoom etc.
+  
+  //camera 1 is at default settings, front view not zoomed in, not using frustum here < will warp dimensions
+  //make event handler here
+
+  //^ change event handler to while left hand stays still or hand[1] or whatever, not while the hand distance -> or hand distance done moving  so should zoom
+  // contd. == false, then while the left hand doesn't move a ton, stay false, and run rotation if the right hand is moving. instead of passing one parameter, distance
+  // contdd pass left and right hand positions and then calculate the distance inside check zoom, but then have both parameters for seeing if left or right is moving in the object array
+
+  // console.log("should zoom: " + should_zoom);
+
+  if(should_zoom){
+    zoom_amt = zoom();
+  }
+  else if (should_zoom == false && left_is_pinched == true){
+    should_zoom = true;
+  }
+  left_is_pinched = pinch(hands[1]);
+
+  if (should_rotate){
+    rotation = obj_rotation();
+  }
+
+  // pulling back to origin
+  lerp_yaw = lerp(lerp_yaw, original_y_rot, 0.05);
+  lerp_pitch = lerp(lerp_pitch, original_x_rot, 0.05);
+  
+  push();
+
+  translate(0, 0, zoom_amt);
+  rotateY(lerp_yaw);
+  rotateX(lerp_pitch);
+  // rotateZ(lerp_roll);
+  
+  normalMaterial();
+  // scale(3);
+
+  // models.forEach((model, index) => {
+  //   model.display();
+  // });
+
+  // box();
+
+  // for (let i = 0; i < models.length; i++){
+  //   console.log("models @ " + i + " : " + models[i]);
+  // }
+  push();
+  animateOnTrack();
+  pop();
+
+  pop();
+
+}
+
+function animateOnTrack(){
+  if (hands.length > 0){
+    if (hands[0].handedness == "Right"){
+      let right_is_pinch = pinch(hands[0]);
+      let track_pos = dist(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
+      console.log(track_pos);
+      stroke(255, 0, 255, 50);
+      line(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
+
+      models.forEach((model, index) => {
+        // let current_x = lerp(0, model.target.x,)
+        line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
+        //range of motion for normalized hand distance is 120 -> 670
+        let mapped_track = map(track_pos, 20, 250, 0, 1);
+        //add offset based on final model
+        //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
+        let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
+        translate(current_pos.x, current_pos.y, current_pos.z);
+        model.display();
+
+      });
+    }
+  }
+}
+
+function rotationArea(){
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  noFill();
+
+  let box_x = width * 3 / 5;
+  let box_y = height * 2 / 3;
+  let box_w = 400;
+  let box_h = 400;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  if (hands.length > 0){
+    // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
+    // if (hands[0].handedness == "Left"){
+    //   rect(width/5, height * 2 / 3, 400, 400);
+    //   let center = palmPoint(hands[0]);
+    //   if (contains(center.x, center.y, width/5, height * 2 / 3, 400, 400) == true){
+    //     should_rotate = true;
+    //   }
+    //   else {
+    //     should_rotate = false;
+    //   }
+    // }
+    // not knowing handedness is messing it up ^ not enough confidence
+    if (hands[0].handedness == "Right"){
+      let center = palmPoint(hands[0]);
+      if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true ){
+        should_rotate = true;
+      }
+      else {
+        should_rotate = false;
+      }
+    }
+    else{
+      console.log("no hand in view");
+      should_rotate = false;
+    }
+  }
+
+}
+
+function contains(x, y, box_x, box_y, box_w, box_h){
+  let half_w = box_w / 2;
+  let half_h = box_h / 2;
+
+  return (
+    x >= box_x - half_w &&
+    x <= box_x + half_w &&
+    y >= box_y - half_h &&
+    y <= box_y + half_h
+  )
+}
+
+function pinch(hand){
+  if (hand){
+    let index_finger =  hand.index_finger_tip;
+    let thumb = hand.thumb_tip;
+
+    let point_x = (index_finger.x + thumb.x) / 2;
+    let point_y = (index_finger.y + thumb.y) / 2;
+   
+    push();
+    translate(-width / 2, -height / 2);
+    let pinch = dist(index_finger.x, index_finger.y, thumb.x, thumb.y);
+    stroke(255, 0, 255, 100);
+    line(index_finger.x, index_finger.y, thumb.x, thumb.y);
+    pop();
+
+    if(pinch < 30){
+      return true;
+    }
+    else{
+      return false;
+    }
+  }
+  return null;
+}
+
+function obj_rotation(){
+  // rotation_x -> first hand
+  let mov_vectors = hand_vectors(hands[0]);
+
+  if (mov_vectors){
+    let yaw = atan2(mov_vectors.normal.x, mov_vectors.normal.z);
+    let pitch = asin(-mov_vectors.normal.y);
+    let roll = atan2(mov_vectors.right.y, mov_vectors.up.y);
+
+    // console.log("YAW: " + yaw);
+    // console.log("PITCH: " + pitch);
+
+    let mapped_yaw = map(yaw, -160, -20, -270, 270, true);
+    let mapped_pitch = map(pitch, -40, 20, -270, 270, true);
+    lerp_yaw = lerp(lerp_yaw, mapped_yaw, 0.005);
+    lerp_pitch = lerp(lerp_pitch, mapped_pitch, 0.005);
+
+    if (lerp_yaw > lerp_pitch){
+      return ({ full: lerp_yaw, dampen: lerp_pitch });
+    }
+    else{
+      return ({ full: lerp_pitch, dampen: lerp_yaw });
+    }
+  }
+}
+
+function hand_vectors(hand){
+  if (hand) {
+    // UNITS ARE IN METERS NO LONGER PIXELS FOR COORD 3D : origin is average of knuckles not center of canvas
+
+    // let points_3D = hand.keypoints3D; //keypoints 3D still will return all of the keypoints normally under the same name but w a z
+    // console.log("POINTS_3D ARRAY: " + points_3D);
+    // check
+    // console.log("WRIST FROM KEYPOINTS3D ARRAY: " + hand.keypoints3D[0].x);
+    // console.log("WRIST FROM OBJECT: " + hand.wrist.x3D); << same deal
+
+    // vector from origin to points
+    let wrist_vector = createVector(hand.wrist.x3D, hand.wrist.y3D, hand.wrist.z3D);
+    let middle_vector = createVector(hand.middle_finger_mcp.x3D, hand.middle_finger_mcp.y3D, hand.middle_finger_mcp.z3D);
+    let index_vector = createVector(hand.index_finger_mcp.x3D, hand.index_finger_mcp.y3D, hand.index_finger_mcp.z3D);
+    let pinky_vector = createVector(hand.pinky_finger_mcp.x3D, hand.pinky_finger_mcp.y3D, hand.pinky_finger_mcp.z3D);
+
+    let up_vector = p5.Vector.sub(middle_vector, wrist_vector).normalize();
+    let side_vector = p5.Vector.sub(index_vector, pinky_vector).normalize();
+    let normal_vector;
+    //right hand = hand[0];
+    if (hand.handedness == "Right"){
+      normal_vector = p5.Vector.cross(up_vector, side_vector).normalize();
+    }
+    //left hand = hand[0]
+    else{
+      normal_vector = p5.Vector.cross(side_vector, up_vector).normalize();
+    }
+    let right_vector = p5.Vector.cross(normal_vector, up_vector).normalize();
+    // up,right,normal = y,x,z respectively on the hand
+    
+    // console.log("UP VECTOR: " + up_vector);
+    // console.log("UP VECTOR: " + up_vector.x);
+    // console.log("RIGHT VECTOR: " + right_vector);
+    // console.log("NORMAL VECTOR: " + normal_vector);
+
+    // access with obj.up.x obj.up.y obj.up.z etc.
+    return { right: right_vector, up: up_vector, normal: normal_vector };
+  }
+  return null;
+}
+
+function zoom(){
+  let zoom_amt = normalize_var(hand_distance());
+  if (zoom_amt){
+    //clamp it based on size of main_scene -> do this based on final object / change specs
+    // let mapped_zoom = map(zoom_amt, 1.5, 4.0, 700, 120); <- for affecting camera
+    // if (mapped_zoom < 120){
+    //   mapped_zoom = 120;
+    // }
+    let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 700); //for affecting object -> clamp will change
+    // console.log("ZOOM AMT: " + zoom_amt);
+    // console.log("MAPPED ZOOM: " + mapped_zoom);
+    if (mapped_zoom > 670){
+      mapped_zoom = 670;
+    }
+    else if (mapped_zoom < 120){
+      mapped_zoom = 120;
+    }
+    lerp_zoom = lerp(lerp_zoom, mapped_zoom, 0.10);
+    console.log("LERP ZOOM : " + lerp_zoom);
+    
+    // NO LONGER AFFECTING CAMERA ONLY OBJECT
+    // cam_1.setPosition(0, 0, lerp_zoom);
+
+    return lerp_zoom;
+  }
+}
+
+function normalize_var(distance){
+  if (hands.length == 2){
+    // console.log("NORMALIZE VAR VERSION OF DISTANCE: " + distance);
+    //length of palm (shouldnt change too much)
+    let hand_1 = hands[0];
+    let hand_2 = hands[1];
+
+    let palm_size_1 = dist(hand_1.middle_finger_mcp.x, hand_1.middle_finger_mcp.y, hand_1.wrist.x, hand_1.wrist.y);
+    let palm_size_2 = dist(hand_2.middle_finger_mcp.x, hand_2.middle_finger_mcp.y, hand_2.wrist.x, hand_2.wrist.y);
+    let av_palm_size = (palm_size_1 + palm_size_2) / 2;
+    // console.log("av palm size -> dist from cam: " + av_palm_size);
+
+    let normal_dist = distance / av_palm_size;
+    // console.log("normalized distance: " + normal_dist);
+    // average range = 1.5 -> 5.5
+    return normal_dist;
+  }
+  return null;
+}
+
+function hand_distance(){
+  if (hands.length === 2){
+    let hand_1 = hands[0];
+    let hand_2 = hands[1];
+    // console.log("THIS IS HAND 1: " + hand_1);
+    // console.log("THIS IS HAND 2: " + hand_2);
+
+    let thumb_1 = hand_1.thumb_tip;
+    let thumb_2 = hand_2.thumb_tip;
+
+    let palm_1 = palmPoint(hand_1);
+    let palm_2 = palmPoint(hand_2);
+    
+    let hand_distance = dist(palm_1.x, palm_1.y, palm_2.x, palm_2.y);
+    now = millis();
+    previous_dists.push({ dist: hand_distance, time: now });
+    if (now > 10000){ // don't start immediately -> can change this to a bool at somepoint based on hand gestures
+      check_zoom(now);
+    }
+    console.log("---------HAND DISTANCE: " + hand_distance);
+
+    lerp_dist = lerp(lerp_dist, hand_distance, 0.1);
+    return lerp_dist;
+  }
+  return null;
+}
+
+function check_zoom(now){
+  // console.log("PREVIOUS DISTANCES: " + previous_dists);
+  previous_dists = previous_dists.filter(i => now - i.time <= time_period);
+  // console.log("PREVIOUS DISTANCES AFTER MAPPING: " + previous_dists);
+  if (previous_dists.length > 5) {
+    let distances_list = previous_dists.map(i => i.dist);
+    let min_dist = min(distances_list);
+    let max_dist = max(distances_list);
+    let range = max_dist - min_dist;
+    // console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
+    // console.log("THIS IS NOW: " + now);
+    // console.log("THIS IS LAST_CHECK: " + last_check);
+    if (range < threshold && now - last_check > cooldown){
+
+      last_check = now;
+      previous_dists = [];
+      should_zoom = false;
+      console.log("no movement detected -> no zoom");
+    }
+    else {
+      should_zoom = true;
+    }
+  }
+}
+
+function palmPoint(hand){
+  let sum_x = 0;
+  let sum_y = 0;
+  let surrounding = [
+    hand.wrist,
+    hand.index_finger_mcp,
+    hand.middle_finger_mcp,
+    hand.ring_finger_mcp,
+    hand.pinky_finger_mcp
+  ];
+  // print("SURROUNDING ARRAY: " + surrounding);
+
+  for (let i = 0; i < surrounding.length; i ++){
+    // console.log("SURROUNDING POINT [i]: " + surrounding[i]);
+    sum_x += surrounding[i].x;
+    // console.log("check surrounding at index i .x " + surrounding[i].x);
+    // console.log("SURROUNDING POINT SUM X: " + sum_x);
+    sum_y += surrounding[i].y;
+    // console.log("SURROUNDING POINT SUM Y: " + sum_y);
+  }
+  // console.log("SURROUNDING POINT SUM X: " + sum_x);
+  // console.log("SURROUNDING POINT SUM Y: " + sum_y);
+  let average_x = sum_x / surrounding.length;
+  let average_y = sum_y / surrounding.length;
+
+  return { x: average_x, y: average_y };
+}
+
+function controlSpecs(hand){
+  if (hands.length > 1){
+    let hand = hands[1];
+    for (let i = 0; i < hand.keypoints.length; i++){
+      fill(255, 0 , 255, 100);
+      noStroke();
+      let keypoint = hand.keypoints[i];
+      circle(keypoint.x, keypoint.y, 10);
+      fill(0, 0, 255, 100);
+      // textSize(10);
+      // text(i, keypoint.x, keypoint.y);
+    }
+    let index_finger = hand.index_finger_tip;
+    let thumb = hand.thumb_tip;
+
+    let point_x = (index_finger.x + thumb.x) / 2;
+    let point_y = (index_finger.y + thumb.y) / 2;
+   
+    //pinch distance > text size
+    let pinch = dist(index_finger.x, index_finger.y, thumb.x, thumb.y);
+
+    stroke(0);
+    line(index_finger.x, index_finger.y, thumb.x, thumb.y);
+
+    //rotation > font choice
+    //create an array where index 0 == text_sizing and index 1 == font
+    let rotation = atan2(hand.wrist.y - hand.thumb_mcp.y, hand.wrist.x - hand.thumb_mcp.x);
+    let font_index = map(rotation, 80, -130, 0, 4);
+    // current_font = fonts[font_index];
+    
+  }
+}
+
+function mousePressed(){
+  noLoop();
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+}
+
+function gotHands(results, err) {
+  if (err) {
+    console.error(err);
+    return;
+  }
+  if(results.length > 0){
+    hands = results;
+    printFingerDataKey();
+  }
+}
+
+function printLog(){
+  console.log(hands);
+  console.log(hands.length);
+}
+
+function drawHands(){
+  for (let i = 0; i < hands.length; i++) {
+    let hand = hands[i];
+    for (let j = 0; j < hand.keypoints.length; j++) {
+      let keypoint = hand.keypoints[j];
+
+      fill(255, 0, 255, 50); //color and look of circles
+      noStroke();
+
+      let draw_x = map(keypoint.x, 0, vid.width, width, 0);
+      circle(keypoint.x, keypoint.y, 10);
+    }
+  }
+}
+
+function printFingerDataKey(){
+  hands.forEach((hand, index) => {
+    // each hand is an object, so Object.keys() gives us its property names
+    // e.g. "keypoints", "handedness", "score", "index_finger_tip", ...
+    for (let key of Object.keys(hand)) {
+      // console.log(index, key);
+
+      //only does fingers not the thumb
+      if (key.includes("finger")){
+        let finger = hand[key];
+
+        //print coords
+        // console.log("finger: ", key, "x: ", finger.x, "y: ", finger.y, "z: ", finger.z);
+        // circle(finger.x, finger.y, 20);
+      }
+    }
+  });
+}
+
+
+/* GRAVEYARD:
+In draw -> based on the hand information
+  if (mov_vectors){
+    lerp_right = p5.Vector.lerp(lerp_right, mov_vectors.right, 0.005);
+    lerp_up = p5.Vector.lerp(lerp_up, mov_vectors.up, 0.005);
+    lerp_normal = p5.Vector.lerp(lerp_normal, mov_vectors.normal, 0.005);
+  }
+  if (mov_vectors){
+    applyMatrix(
+      mov_vectors.right.x, mov_vectors.right.y, mov_vectors.right.z, 0,
+      mov_vectors.up.x, mov_vectors.up.y, mov_vectors.up.z, 0,
+      mov_vectors.normal.x, mov_vectors.normal.y, mov_vectors.normal.z, 0,
+      0, 0, 0, 1
+    );
+  }
+*/
