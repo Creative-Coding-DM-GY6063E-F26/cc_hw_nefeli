@@ -45,12 +45,12 @@ UI biz
 
 !! DONE: changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
 
->> ^uses pinch or hand rotation for rotation ?
->> maybe add pinch thing changes it back to orbit control and stops hand movement
+>> DONE: ^uses pinch or hand rotation for rotation ?
+>> NO AND THEREFORE DONE: maybe add pinch thing changes it back to orbit control and stops hand movement
 >> DONE: scale hand movemements relative to how far from the camera you are so movement clamps stay consistent > wrist to middle mcp
->> hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
->> CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
->> ^ do i use this 3D matrix to rotate the camera or the object ?
+>> DONE: hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
+>> DONE: CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
+>> DONE: ^ do i use this 3D matrix to rotate the camera or the object ? > object (camera rotation will be later)
 
 >> slerp > use for instantiating new cameras for multiple camera movement
 
@@ -121,7 +121,7 @@ function modelsPopulator(){
   //test -> no texture yet
 
   // dont do for each, can't customize the target vector unless weird math or already stored in the class
-  models.push(new Component((objs[0]), createVector(0,0,0), createVector(50,50,50)));
+  models.push(new Component((objs[0]), createVector(0,0,0), createVector(0,0,0)));
   models.push(new Component((objs[1]), createVector(0,0,0), createVector(50,50,50)));
   models.push(new Component((objs[2]), createVector(0,0,0), createVector(50,50,50)));
 
