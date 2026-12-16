@@ -19,15 +19,22 @@ let zoom_amt = 0;
 let lerp_dist = 1;
 let lerp_zoom = 500;
 
+let should_animate = true;
+let pause_animation = false;
+
 let now;
+let now_pinch;
 let time_period = 2000;
 let cooldown = 2000;
 let threshold = 50;
+let pinch_threshold = 15;
 let last_check = 0;
+let last_pinch_check = 0;
 let previous_dists = [];
+let previous_pinch_dists = [];
 
-let left_is_pinched = false;
-let right_is_pinch = false;
+let left_pinch;
+let right_pinch;
 let animate = false;
 let start_position;
 let end_position;
@@ -35,6 +42,7 @@ let end_position;
 let current_action_left = null;
 let current_action_right = null;
 
+let buffer;
 /*
 TO DO:
 UI biz
@@ -104,6 +112,11 @@ async function setup() {
 
   angleMode(DEGREES);
   rectMode(CENTER);
+  imageMode(CENTER);
+
+  //create graphics vs frame buffer > quicker ?
+  // inverse = createGraphics(200, 200);  
+  // buffer = createFramebuffer();
 
   start_position = createVector(0, 0, 0);
   end_position = createVector(100, 200, 150);
@@ -128,12 +141,13 @@ function modelsPopulator(){
 }
 
 function draw() {
-  background(255, 255, 255);
+  background(220);
   
   push();
   translate(-width / 2, -height / 2); // remember tht 2D and 3D have different origins
   drawHands();
   rotationArea();
+  pauseAnimation();
   // printLog();
   pop();
 
@@ -147,14 +161,15 @@ function draw() {
   // contdd pass left and right hand positions and then calculate the distance inside check zoom, but then have both parameters for seeing if left or right is moving in the object array
 
   // console.log("should zoom: " + should_zoom);
+  right_pinch = pinch(hands[0]);
+  left_pinch = pinch(hands[1]);
 
   if(should_zoom){
     zoom_amt = zoom();
   }
-  else if (should_zoom == false && left_is_pinched == true){
+  else if (should_zoom == false && left_pinch.pinched == true && pause_animation == false){
     should_zoom = true;
   }
-  left_is_pinched = pinch(hands[1]);
 
   if (should_rotate){
     rotation = obj_rotation();
@@ -189,17 +204,15 @@ function draw() {
 
   pop();
 
+
 }
+
 
 function animateOnTrack(){
   if (hands.length > 0){
     if (hands[0].handedness == "Right"){
-      let right_is_pinch = pinch(hands[0]);
-      let track_pos = dist(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
       // console.log(track_pos); //range ~20-250 for my hand (could scale this relative to other peoples hand)
-      stroke(255, 0, 255, 50);
-      line(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
-
+      let track_pos = right_pinch.dist;
       models.forEach((model, index) => {
         // let current_x = lerp(0, model.target.x,)
         line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
@@ -207,11 +220,78 @@ function animateOnTrack(){
         let mapped_track = map(track_pos, 20, 250, 0, 1);
         //add offset based on final model
         //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
-        let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
+        let current_pos;
+        if (pause_animation == false){
+          current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
+        }
         translate(current_pos.x, current_pos.y, current_pos.z);
         model.display();
 
+        now_pinch = millis();
+        previous_pinch_dists.push({ dist: track_pos, time: now_pinch });
+        if (now > 10000){ // don't start immediately -> can change this to a bool at somepoint based on hand gestures
+          // check_pinch(now_pinch); < a little buggy, see if there's alternative
+        }
+
       });
+    }
+  }
+}
+
+function pauseAnimation(){
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  noFill();
+
+  let box_x = width / 5;
+  let box_y = height / 3;
+  let box_w = 400;
+  let box_h = 400;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
+  if (hands.length > 1 && hands[1].handedness == "Left"){
+    let center = palmPoint(hands[1]);
+    push();
+    translate(width / 2, height / 2); // remember tht 2D and 3D have different origins
+    let left_pinched = pinch(hands[1]).pinched;
+    pop();
+    if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true){
+      console.log("DHFBSOENFOSNGOSGNV");
+      if (left_pinched == true){
+        pause_animation = true;
+        console.log("sdfiughoagnoaingioang");
+      }
+    }
+    else {
+      pause_animation = false;
+    }
+  }
+}
+
+
+function check_pinch(now_p){
+  // console.log("PREVIOUS DISTANCES: " + previous_dists);
+  previous_pinch_dists = previous_pinch_dists.filter(i => now_p - i.time <= time_period);
+  // console.log("PREVIOUS DISTANCES AFTER MAPPING: " + previous_pinch_dists);
+  if (previous_pinch_dists.length > 5) {
+    let distances_list = previous_pinch_dists.map(i => i.dist);
+    let min_dist = min(distances_list);
+    let max_dist = max(distances_list);
+    let range = max_dist - min_dist;
+    console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
+    console.log("THIS IS NOW: " + now);
+    console.log("THIS IS LAST_CHECK: " + last_check);
+    if (range < pinch_threshold && now_p - last_pinch_check > cooldown){
+
+      last_pinch_check = now_p;
+      previous_pinch_dists = [];
+      should_animate = false;
+      console.log("no pinch movement detected -> stopping animation");
+    }
+    else {
+      should_animate = true;
     }
   }
 }
@@ -229,17 +309,6 @@ function rotationArea(){
   rect(box_x, box_y, box_w, box_h);
 
   if (hands.length > 0){
-    // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
-    // if (hands[0].handedness == "Left"){
-    //   rect(width/5, height * 2 / 3, 400, 400);
-    //   let center = palmPoint(hands[0]);
-    //   if (contains(center.x, center.y, width/5, height * 2 / 3, 400, 400) == true){
-    //     should_rotate = true;
-    //   }
-    //   else {
-    //     should_rotate = false;
-    //   }
-    // }
     // not knowing handedness is messing it up ^ not enough confidence
     if (hands[0].handedness == "Right"){
       let center = palmPoint(hands[0]);
@@ -272,7 +341,7 @@ function contains(x, y, box_x, box_y, box_w, box_h){
 
 function pinch(hand){
   if (hand){
-    let index_finger =  hand.index_finger_tip;
+    let index_finger = hand.index_finger_tip;
     let thumb = hand.thumb_tip;
 
     let point_x = (index_finger.x + thumb.x) / 2;
@@ -286,13 +355,13 @@ function pinch(hand){
     pop();
 
     if(pinch < 30){
-      return true;
+      return { pinched: true, dist: pinch };
     }
     else{
-      return false;
+      return { pinched: false, dist: pinch };
     }
   }
-  return null;
+  return { pinched: false, dist: null };
 }
 
 function obj_rotation(){
@@ -380,7 +449,7 @@ function zoom(){
       mapped_zoom = 120;
     }
     lerp_zoom = lerp(lerp_zoom, mapped_zoom, 0.10);
-    console.log("LERP ZOOM : " + lerp_zoom);
+    // console.log("LERP ZOOM : " + lerp_zoom);
     
     // NO LONGER AFFECTING CAMERA ONLY OBJECT
     // cam_1.setPosition(0, 0, lerp_zoom);
@@ -428,7 +497,7 @@ function hand_distance(){
     if (now > 10000){ // don't start immediately -> can change this to a bool at somepoint based on hand gestures
       check_zoom(now);
     }
-    console.log("---------HAND DISTANCE: " + hand_distance);
+    // console.log("---------HAND DISTANCE: " + hand_distance);
 
     lerp_dist = lerp(lerp_dist, hand_distance, 0.1);
     return lerp_dist;
@@ -596,4 +665,27 @@ In draw -> based on the hand information
       0, 0, 0, 1
     );
   }
+
+
+frame buffer -> in draw
+  clear();
+
+  image(buffer, 0, 0);
+
+  push();
+  drawingContext.disable(drawingContext.DEPTH_TEST);
+  blendMode(DIFFERENCE);
+
+  noStroke();
+  fill(255);
+
+  rect(200,200,1000,20);
+  rect(0,-10,300,100);
+  // drawingContext.enable(drawingContext.DEPTH_TEST);
+
+  blendMode(BLEND);
+  drawingContext.enable(drawingContext.DEPTH_TEST);
+  pop();
+
+
 */
