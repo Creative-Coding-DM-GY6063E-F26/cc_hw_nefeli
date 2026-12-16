@@ -53,6 +53,9 @@ UI biz
 >> ^ do i use this 3D matrix to rotate the camera or the object ?
 
 >> slerp > use for instantiating new cameras for multiple camera movement
+
+> if time:
+>> scale hand movements (maps + pinches) relative to a hand size i.e take in the approximate hand size and scale those up globally accordingly
 */
 
 class Component{
@@ -193,7 +196,7 @@ function animateOnTrack(){
     if (hands[0].handedness == "Right"){
       let right_is_pinch = pinch(hands[0]);
       let track_pos = dist(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
-      console.log(track_pos);
+      // console.log(track_pos); //range ~20-250 for my hand (could scale this relative to other peoples hand)
       stroke(255, 0, 255, 50);
       line(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
 
