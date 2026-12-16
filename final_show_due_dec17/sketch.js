@@ -6,7 +6,8 @@ let connections;
 let models = [];
 let objs = [];
 
-let should_rotate = true;
+let should_rotate = false;
+let rotation = 0;
 let original_x_rot = 0;
 let original_y_rot = 0;
 let lerp_pitch = 0;
@@ -19,9 +20,9 @@ let lerp_dist = 1;
 let lerp_zoom = 500;
 
 let now;
-let time_period = 1000;
-let cooldown = 5000;
-let threshold = 100;
+let time_period = 2000;
+let cooldown = 2000;
+let threshold = 50;
 let last_check = 0;
 let previous_dists = [];
 
@@ -54,6 +55,35 @@ UI biz
 >> slerp > use for instantiating new cameras for multiple camera movement
 */
 
+class Component{
+  constructor(geometry, origin, target, speed, max_size, texture) {
+    this.geometry = geometry;
+    this.origin = origin;
+    this.target = target;
+    this.speed = speed;
+    this.max_size = max_size;
+    this.texture = texture;
+
+  }
+
+  display(){
+    push();
+    model(this.geometry);
+    pop();
+  }
+
+  animate_forward(){
+    push();
+    
+    pop();
+  }
+
+  animate_backward(){
+    push();
+
+    pop();
+  }
+}
 
 async function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
@@ -70,6 +100,7 @@ async function setup() {
   setCamera(cam_1);
 
   angleMode(DEGREES);
+  rectMode(CENTER);
 
   start_position = createVector(0, 0, 0);
   end_position = createVector(100, 200, 150);
@@ -78,15 +109,18 @@ async function setup() {
   objs[1] = await loadModel('./models/ico_1.obj');
   objs[2] = await loadModel('./models/ico_2.obj');
 
-  modelsPopulator(objs[0]);
+  modelsPopulator();
 }
 
-function modelsPopulator(model){
-  console.log("objects array: " + objs);
-  console.log("object passed: " + model);
+function modelsPopulator(){
+  // console.log("objects array: " + objs);
+  // console.log("object passed: " + model);
   //test -> no texture yet
-  // models[1] = new Model(objs[1], createVector(0,0,0), createVector(123,560,50), 40);
-  // models[2] = new Model(objs[2], createVector(0,0,0), createVector(103,250,600), 70);
+
+  // dont do for each, can't customize the target vector unless weird math or already stored in the class
+  models.push(new Component((objs[0]), createVector(0,0,0), createVector(50,50,50)));
+  models.push(new Component((objs[1]), createVector(0,0,0), createVector(50,50,50)));
+  models.push(new Component((objs[2]), createVector(0,0,0), createVector(50,50,50)));
 
 }
 
@@ -96,6 +130,7 @@ function draw() {
   push();
   translate(-width / 2, -height / 2); // remember tht 2D and 3D have different origins
   drawHands();
+  rotationArea();
   // printLog();
   pop();
 
@@ -109,7 +144,7 @@ function draw() {
   // contdd pass left and right hand positions and then calculate the distance inside check zoom, but then have both parameters for seeing if left or right is moving in the object array
 
   // console.log("should zoom: " + should_zoom);
-  
+
   if(should_zoom){
     zoom_amt = zoom();
   }
@@ -118,9 +153,10 @@ function draw() {
   }
   left_is_pinched = pinch(hands[1]);
 
+  if (should_rotate){
+    rotation = obj_rotation();
+  }
 
-
-  let rotation = obj_rotation();
   // pulling back to origin
   lerp_yaw = lerp(lerp_yaw, original_y_rot, 0.05);
   lerp_pitch = lerp(lerp_pitch, original_x_rot, 0.05);
@@ -133,28 +169,102 @@ function draw() {
   // rotateZ(lerp_roll);
   
   normalMaterial();
-  scale(3);
+  // scale(3);
 
   // models.forEach((model, index) => {
-  //   // let current_position = 
-
+  //   model.display();
   // });
-  model(models[0]);
-  // model(models[1]);
-  // model(models[2]);
+
+  // box();
+
+  // for (let i = 0; i < models.length; i++){
+  //   console.log("models @ " + i + " : " + models[i]);
+  // }
+  push();
+  animateOnTrack();
+  pop();
 
   pop();
 
 }
 
-class Model{
-  constructor(model, origin, target, speed, texture) {
-    this.model = model;
-    this.texture = texture;
-    this.origin = origin;
-    this.target = target;
-    this.speed = speed;
+function animateOnTrack(){
+  if (hands.length > 0){
+    if (hands[0].handedness == "Right"){
+      let right_is_pinch = pinch(hands[0]);
+      let track_pos = dist(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
+      console.log(track_pos);
+      stroke(255, 0, 255, 50);
+      line(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
+
+      models.forEach((model, index) => {
+        // let current_x = lerp(0, model.target.x,)
+        line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
+        //range of motion for normalized hand distance is 120 -> 670
+        let mapped_track = map(track_pos, 20, 250, 0, 1);
+        //add offset based on final model
+        //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
+        let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
+        translate(current_pos.x, current_pos.y, current_pos.z);
+        model.display();
+
+      });
+    }
   }
+}
+
+function rotationArea(){
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  noFill();
+
+  let box_x = width * 3 / 5;
+  let box_y = height * 2 / 3;
+  let box_w = 400;
+  let box_h = 400;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  if (hands.length > 0){
+    // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
+    // if (hands[0].handedness == "Left"){
+    //   rect(width/5, height * 2 / 3, 400, 400);
+    //   let center = palmPoint(hands[0]);
+    //   if (contains(center.x, center.y, width/5, height * 2 / 3, 400, 400) == true){
+    //     should_rotate = true;
+    //   }
+    //   else {
+    //     should_rotate = false;
+    //   }
+    // }
+    // not knowing handedness is messing it up ^ not enough confidence
+    if (hands[0].handedness == "Right"){
+      let center = palmPoint(hands[0]);
+      if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true ){
+        should_rotate = true;
+      }
+      else {
+        should_rotate = false;
+      }
+    }
+    else{
+      console.log("no hand in view");
+      should_rotate = false;
+    }
+  }
+
+}
+
+function contains(x, y, box_x, box_y, box_w, box_h){
+  let half_w = box_w / 2;
+  let half_h = box_h / 2;
+
+  return (
+    x >= box_x - half_w &&
+    x <= box_x + half_w &&
+    y >= box_y - half_h &&
+    y <= box_y + half_h
+  )
 }
 
 function pinch(hand){
@@ -191,8 +301,11 @@ function obj_rotation(){
     let pitch = asin(-mov_vectors.normal.y);
     let roll = atan2(mov_vectors.right.y, mov_vectors.up.y);
 
-    let mapped_yaw = map(yaw, 40, 150, -270, 270, true);
-    let mapped_pitch = map(pitch, -20, 40, 270, -270, true);
+    // console.log("YAW: " + yaw);
+    // console.log("PITCH: " + pitch);
+
+    let mapped_yaw = map(yaw, -160, -20, -270, 270, true);
+    let mapped_pitch = map(pitch, -40, 20, -270, 270, true);
     lerp_yaw = lerp(lerp_yaw, mapped_yaw, 0.005);
     lerp_pitch = lerp(lerp_pitch, mapped_pitch, 0.005);
 
@@ -225,7 +338,7 @@ function hand_vectors(hand){
     let side_vector = p5.Vector.sub(index_vector, pinky_vector).normalize();
     let normal_vector;
     //right hand = hand[0];
-    if (hand.handedness == "right"){
+    if (hand.handedness == "Right"){
       normal_vector = p5.Vector.cross(up_vector, side_vector).normalize();
     }
     //left hand = hand[0]
@@ -255,6 +368,8 @@ function zoom(){
     //   mapped_zoom = 120;
     // }
     let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 700); //for affecting object -> clamp will change
+    // console.log("ZOOM AMT: " + zoom_amt);
+    // console.log("MAPPED ZOOM: " + mapped_zoom);
     if (mapped_zoom > 670){
       mapped_zoom = 670;
     }
@@ -262,7 +377,7 @@ function zoom(){
       mapped_zoom = 120;
     }
     lerp_zoom = lerp(lerp_zoom, mapped_zoom, 0.10);
-    // console.log("MAPPED ZOOM : " + mapped_zoom);
+    console.log("LERP ZOOM : " + lerp_zoom);
     
     // NO LONGER AFFECTING CAMERA ONLY OBJECT
     // cam_1.setPosition(0, 0, lerp_zoom);
