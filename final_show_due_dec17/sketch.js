@@ -123,6 +123,7 @@ async function setup() {
 
   font = await loadFont('fonts/blackletter.ttf');
   textFont(font);
+  textAlign(CENTER, CENTER);
   // textSize(250);
 
   //create graphics vs frame buffer > quicker ?
@@ -132,11 +133,9 @@ async function setup() {
   start_position = createVector(0, 0, 0);
   end_position = createVector(100, 200, 150);
 
-  objs[0] = await loadModel('./models/puter_0.obj');
-  objs[1] = await loadModel('./models/puter_1.obj');
-  objs[2] = await loadModel('./models/puter_2.obj');
-  objs[3] = await loadModel('./models/puter_3.obj');
-  objs[4] = await loadModel('./models/puter_4.obj');
+  for (let i = 0; i < 9; i++){
+    objs[i] = await loadModel('./models/puter_' + i + ".obj");
+  }
 
   //move this when creating input -> prob some sort of function in signal new input, resplit, delete old
   input_arr = input_string.split("");
@@ -150,11 +149,15 @@ function modelsPopulator(){
   //test -> no texture yet
 
   // dont do for each, can't customize the target vector unless weird math or already stored in the class
-  models.push(new Component((objs[0]), createVector(0,0,0), createVector(0,0,0)));
-  models.push(new Component((objs[1]), createVector(0,0,0), createVector(-10,-20,0)));
-  models.push(new Component((objs[2]), createVector(0,0,0), createVector(-10,-20,0)));
-  models.push(new Component((objs[3]), createVector(0,0,0), createVector(-10,-17,0)));
-  models.push(new Component((objs[4]), createVector(0,0,0), createVector(-10,-18,0)));
+  models.push(new Component((objs[0]), createVector(0,0,0), createVector(-10,-40,0)));
+  models.push(new Component((objs[1]), createVector(0,0,0), createVector(-10,-40,0)));
+  models.push(new Component((objs[2]), createVector(0,0,0), createVector(-10,-40,0)));
+  models.push(new Component((objs[3]), createVector(0,0,0), createVector(0,0,0)));
+  models.push(new Component((objs[4]), createVector(0,0,0), createVector(0,0,0))); //middle stays stagnant
+  // models.push(new Component((objs[5]), createVector(0,0,0), createVector(0,0,0)));
+  // models.push(new Component((objs[6]), createVector(0,0,0), createVector(0,0,0)));
+  // models.push(new Component((objs[7]), createVector(0,0,0), createVector(0,0,0)));
+  // models.push(new Component((objs[8]), createVector(0,0,0), createVector(0,0,0)));
 
   // for if i create text input if time
   // models = input_arr.map((entry, i) => new Component(, i, entries.length, range));
@@ -236,6 +239,7 @@ function animateOnTrack(){
       // console.log(track_pos); //range ~20-250 for my hand (could scale this relative to other peoples hand)
       let track_pos = right_pinch.dist;
       models.forEach((model, index) => {
+        stroke(255,0,255,255);
         // let current_x = lerp(0, model.target.x,)
         line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
         //range of motion for normalized hand distance is 120 -> 670
@@ -250,6 +254,7 @@ function animateOnTrack(){
         //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
         let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
         translate(current_pos.x, current_pos.y, current_pos.z);
+        noStroke();
         model.display();
 
         now_pinch = millis();
@@ -273,6 +278,7 @@ function pauseAnimation(){
   let box_w = 400;
   let box_h = 400;
 
+  text("pause animation : left pinch here", box_x, box_y, box_w);
   rect(box_x, box_y, box_w, box_h);
 
   // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
