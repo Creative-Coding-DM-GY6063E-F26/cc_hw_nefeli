@@ -218,7 +218,7 @@ function addInput(string){
 }
 
 function draw() {
-  background(220);
+  background(240);
 
   //target line >> make sure translates also -> maybe put in animate function
   // push();
