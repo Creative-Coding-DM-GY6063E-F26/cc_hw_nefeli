@@ -157,13 +157,13 @@ function modelsPopulator(){
 
   models.push(new Component((objs[0]), createVector(0,0,0), createVector(0,0,0), 0));
   for (let i = 1; i < objs.length; i++){
-    models.push(new Component((objs[i]), createVector(0,0,0), createVector(0,0,0)));
+    models.push(new Component((objs[i]), createVector(0,0,0), createVector(10,-5,0)));
   }
+
   console.log("MODELS: " + models);
 
   // for if i create text input if time
   // models = input_arr.map((entry, i) => new Component(, i, entries.length, range));
-
 
 }
 
@@ -178,6 +178,13 @@ function displayModels(){
 
 function draw() {
   background(220);
+  push();
+  stroke(255,0,255,200);
+  strokeWeight(0.5);
+  line(0,0,0,100,-50,0);
+  let end_coords = worldToScreen(100,-50,0);
+  circle(100, -50, 10);
+  pop();
   
   push();
   translate(-width / 2, -height / 2); // remember tht 2D and 3D have different origins
@@ -238,6 +245,8 @@ function draw() {
 
   push();
   scale(1, 1, 1);
+  // ortho();
+  // translate(-350,0,20);
   animateOnTrack();
   pop();
 
@@ -253,8 +262,8 @@ function animateOnTrack(){
       let track_pos = right_pinch.dist;
       models.forEach((model, index) => {
         stroke(255,0,255,255);
-        // let current_x = lerp(0, model.target.x,)
-        line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
+        strokeWeight(0.5);
+        // line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
         //range of motion for normalized hand distance is 120 -> 670
         let mapped_track;
         if (pause_animation == false){
@@ -266,9 +275,8 @@ function animateOnTrack(){
         } 
         //add offset based on final model
         //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
-        
         let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
-        console.log("CURRENT_POS: " + current_pos);
+        // console.log("CURRENT_POS: " + current_pos);
         // console.log("THIS IS MODEL: " + index + ", ORIGIN: " + model.origin + ",  TARGET: " + model.target);
         translate(current_pos.x, current_pos.y, current_pos.z);
         noStroke();
@@ -284,6 +292,7 @@ function animateOnTrack(){
     }
   }
   else{
+    console.log("two hands in view or no hands -> should repeat");
     displayModels();
   }
 }
@@ -319,31 +328,6 @@ function pauseAnimation(){
       if (pause_animation == true && left_pinched == true){
         pause_animation = false;
       }
-    }
-  }
-}
-
-function check_pinch(now_p){
-  // console.log("PREVIOUS DISTANCES: " + previous_dists);
-  previous_pinch_dists = previous_pinch_dists.filter(i => now_p - i.time <= time_period);
-  // console.log("PREVIOUS DISTANCES AFTER MAPPING: " + previous_pinch_dists);
-  if (previous_pinch_dists.length > 5) {
-    let distances_list = previous_pinch_dists.map(i => i.dist);
-    let min_dist = min(distances_list);
-    let max_dist = max(distances_list);
-    let range = max_dist - min_dist;
-    console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
-    console.log("THIS IS NOW: " + now);
-    console.log("THIS IS LAST_CHECK: " + last_check);
-    if (range < pinch_threshold && now_p - last_pinch_check > cooldown){
-
-      last_pinch_check = now_p;
-      previous_pinch_dists = [];
-      should_animate = false;
-      console.log("no pinch movement detected -> stopping animation");
-    }
-    else {
-      should_animate = true;
     }
   }
 }
@@ -482,16 +466,17 @@ function hand_vectors(hand){
 function zoom(){
   let zoom_amt = normalize_var(hand_distance());
   if (zoom_amt){
+    console.log("ZOOM AMOUNT");
     //clamp it based on size of main_scene -> do this based on final object / change specs
     // let mapped_zoom = map(zoom_amt, 1.5, 4.0, 700, 120); <- for affecting camera
     // if (mapped_zoom < 120){
     //   mapped_zoom = 120;
     // }
-    let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 700); //for affecting object -> clamp will change
+    let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 650); //for affecting object -> clamp will change
     // console.log("ZOOM AMT: " + zoom_amt);
     // console.log("MAPPED ZOOM: " + mapped_zoom);
-    if (mapped_zoom > 670){
-      mapped_zoom = 670;
+    if (mapped_zoom > 600){
+      mapped_zoom = 600;
     }
     else if (mapped_zoom < 120){
       mapped_zoom = 120;
@@ -528,6 +513,7 @@ function normalize_var(distance){
 
 function hand_distance(){
   if (hands.length === 2){
+    console.log("TWO HANDS IN VIEW IN HAND_DIST)")
     let hand_1 = hands[0];
     let hand_2 = hands[1];
     // console.log("THIS IS HAND 1: " + hand_1);
@@ -750,6 +736,31 @@ if time text input -> 3D string
 function makeGeometry(string){
   let string_geo = font.textToModel("string", )
 
+}
+
+function check_pinch(now_p){
+  // console.log("PREVIOUS DISTANCES: " + previous_dists);
+  previous_pinch_dists = previous_pinch_dists.filter(i => now_p - i.time <= time_period);
+  // console.log("PREVIOUS DISTANCES AFTER MAPPING: " + previous_pinch_dists);
+  if (previous_pinch_dists.length > 5) {
+    let distances_list = previous_pinch_dists.map(i => i.dist);
+    let min_dist = min(distances_list);
+    let max_dist = max(distances_list);
+    let range = max_dist - min_dist;
+    console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
+    console.log("THIS IS NOW: " + now);
+    console.log("THIS IS LAST_CHECK: " + last_check);
+    if (range < pinch_threshold && now_p - last_pinch_check > cooldown){
+
+      last_pinch_check = now_p;
+      previous_pinch_dists = [];
+      should_animate = false;
+      console.log("no pinch movement detected -> stopping animation");
+    }
+    else {
+      should_animate = true;
+    }
+  }
 }
 
 */
