@@ -134,7 +134,7 @@ async function setup() {
   // buffer = createFramebuffer();
 
   start_position = createVector(0, 0, 0);
-  end_position = createVector(100, 200, 150);
+  end_position = createVector(-10, -20, 0);
 
   for (let i = 0; i < 9; i++){
     objs[i] = await loadModel('./models/puter_' + i + '.obj');
@@ -155,22 +155,25 @@ function modelsPopulator(){
   // dont do for each, can't customize the target vector unless weird math or already stored in the class
   // need to create 2 arrays -> one for model movement up, one for model movement down -> direction things ?
 
-  models.push(new Component((objs[4]), createVector(0,0,0), createVector(0,0,0), 1));
-  models.push(new Component((objs[3]), createVector(0,0,0), createVector(-10,-10,0), 1));
-  models.push(new Component((objs[5]), createVector(0,0,0), createVector(10,-10,0), -1));
-  models.push(new Component((objs[2]), createVector(0,0,0), createVector(-10,-20,0), 1));
-  models.push(new Component((objs[6]), createVector(0,0,0), createVector(10,-20,0), -1));
-  models.push(new Component((objs[1]), createVector(0,0,0), createVector(-10,-40,0), 1));
-  models.push(new Component((objs[7]), createVector(0,0,0), createVector(10,-40,0), -1));
-  models.push(new Component((objs[0]), createVector(0,0,0), createVector(-10,-50,0), 1));
-  models.push(new Component((objs[8]), createVector(0,0,0), createVector(-10,-50,0), -1));
-
+  models.push(new Component((objs[0]), createVector(0,0,0), createVector(0,0,0), 0));
+  for (let i = 1; i < objs.length; i++){
+    models.push(new Component((objs[i]), createVector(0,0,0), createVector(0,0,0)));
+  }
   console.log("MODELS: " + models);
 
   // for if i create text input if time
   // models = input_arr.map((entry, i) => new Component(, i, entries.length, range));
 
 
+}
+
+function displayModels(){
+  push();
+  normalMaterial();
+  models.forEach((model, index) => {
+    model.display();
+  });
+  pop();
 }
 
 function draw() {
@@ -231,8 +234,10 @@ function draw() {
   // for (let i = 0; i < models.length; i++){
   //   console.log("models @ " + i + " : " + models[i]);
   // }
+
+
   push();
-  scale(-1, 1, 1);
+  scale(1, 1, 1);
   animateOnTrack();
   pop();
 
@@ -261,9 +266,8 @@ function animateOnTrack(){
         } 
         //add offset based on final model
         //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
-        mapped_track *= model.direction;
-        let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
         
+        let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
         console.log("CURRENT_POS: " + current_pos);
         // console.log("THIS IS MODEL: " + index + ", ORIGIN: " + model.origin + ",  TARGET: " + model.target);
         translate(current_pos.x, current_pos.y, current_pos.z);
@@ -278,6 +282,9 @@ function animateOnTrack(){
 
       });
     }
+  }
+  else{
+    displayModels();
   }
 }
 
