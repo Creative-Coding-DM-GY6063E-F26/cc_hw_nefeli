@@ -19,21 +19,42 @@ let zoom_amt = 0;
 let lerp_dist = 1;
 let lerp_zoom = 500;
 
+let should_animate = true;
+let pause_animation = false;
+let paused_track_pos;
+
 let now;
+let now_pinch;
 let time_period = 2000;
 let cooldown = 2000;
 let threshold = 50;
+let pinch_threshold = 15;
 let last_check = 0;
+let last_pinch_check = 0;
 let previous_dists = [];
+let previous_pinch_dists = [];
 
-let left_is_pinched = false;
-let right_is_pinch = false;
+let left_pinch;
+let right_pinch;
 let animate = false;
 let start_position;
 let end_position;
 
 let current_action_left = null;
 let current_action_right = null;
+
+let buffer;
+let font;
+let body_font;
+let input_string = "meow";
+let input_arr = [];
+let model_string = [];
+let console_strings = [];
+let max_line = 10;
+let save_canvas = false;
+let screenshot_saved = false;
+
+
 
 /*
 TO DO:
@@ -45,21 +66,26 @@ UI biz
 
 !! DONE: changing system from affecting the camera system to affecting the object itself camera system inputs will be something else 
 
->> ^uses pinch or hand rotation for rotation ?
->> maybe add pinch thing changes it back to orbit control and stops hand movement
+>> DONE: ^uses pinch or hand rotation for rotation ?
+>> NO AND THEREFORE DONE: maybe add pinch thing changes it back to orbit control and stops hand movement
 >> DONE: scale hand movemements relative to how far from the camera you are so movement clamps stay consistent > wrist to middle mcp
->> hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
->> CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
->> ^ do i use this 3D matrix to rotate the camera or the object ?
+>> DONE: hands moving up and down, left, and right, tilt and clamp every so slightly (LARGE MOVEMENT CLAMP)
+>> DONE: CHANGING -> all rotation handled by one hand hand[0] using keypoints3D 
+>> DONE: ^ do i use this 3D matrix to rotate the camera or the object ? > object (camera rotation will be later)
 
 >> slerp > use for instantiating new cameras for multiple camera movement
+
+> if time:
+>> make letter input thing instead of 3D model, some things already setup with textToModel
+>> scale hand movements (maps + pinches) relative to a hand size i.e take in the approximate hand size and scale those up globally accordingly
 */
 
 class Component{
-  constructor(geometry, origin, target, speed, max_size, texture) {
+  constructor(geometry, origin, target, direction, speed, max_size, texture) {
     this.geometry = geometry;
     this.origin = origin;
     this.target = target;
+    this.direction = direction;
     this.speed = speed;
     this.max_size = max_size;
     this.texture = texture;
@@ -101,14 +127,29 @@ async function setup() {
 
   angleMode(DEGREES);
   rectMode(CENTER);
+  imageMode(CENTER);
+
+  font = await loadFont('fonts/doto/Doto-Black.ttf');
+  body_font = await loadFont('fonts/doto/Doto-Medium.ttf');
+  textFont(font);
+  textAlign(CENTER, CENTER);
+  // textSize(250);
+
+  //create graphics vs frame buffer > quicker ?
+  // inverse = createGraphics(200, 200);  
+  // buffer = createFramebuffer();
 
   start_position = createVector(0, 0, 0);
-  end_position = createVector(100, 200, 150);
+  end_position = createVector(-10, -20, 0);
 
-  objs[0] = await loadModel('./models/ico_0.obj');
-  objs[1] = await loadModel('./models/ico_1.obj');
-  objs[2] = await loadModel('./models/ico_2.obj');
+  for (let i = 0; i < 9; i++){
+    objs[i] = await loadModel('./models/puter_' + i + '.obj');
+  }
 
+  console_strings.push("RIGHT HAND FIRST THEN LEFT");
+  //move this when creating input -> prob some sort of function in signal new input, resplit, delete old
+  input_arr = input_string.split("");
+  // recall when the new input string is in
   modelsPopulator();
 }
 
@@ -118,20 +159,87 @@ function modelsPopulator(){
   //test -> no texture yet
 
   // dont do for each, can't customize the target vector unless weird math or already stored in the class
-  models.push(new Component((objs[0]), createVector(0,0,0), createVector(50,50,50)));
-  models.push(new Component((objs[1]), createVector(0,0,0), createVector(50,50,50)));
-  models.push(new Component((objs[2]), createVector(0,0,0), createVector(50,50,50)));
+  // need to create 2 arrays -> one for model movement up, one for model movement down -> direction things ?
+
+  models.push(new Component((objs[0]), createVector(0,0,0), createVector(0,0,0), 0));
+  for (let i = 1; i < objs.length; i++){
+    models.push(new Component((objs[i]), createVector(0,0,0), createVector(10,-5,0)));
+  }
+
+  console.log("MODELS: " + models);
+  addInput("MODELS LOADED");
+
+  // for if i create text input if time
+  // models = input_arr.map((entry, i) => new Component(, i, entries.length, range));
 
 }
 
+function displayModels(){
+  push();
+  normalMaterial();
+  models.forEach((model, index) => {
+    model.display();
+  });
+  pop();
+}
+
+function consoleDisplay(){
+  push();
+  noFill();
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  rectMode(CORNER);
+  let box_x = width - width / 6 - 30;
+  let box_y = height / 10 - 60;
+  let box_w = width / 6;
+  let box_h = height / 3;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  fill(255,0,255);
+  textAlign(RIGHT, TOP);
+  textFont(font);
+  text("INPUT:", box_x - 10, box_y + 10, box_w, 30);
+ 
+  textFont(body_font);
+  let formatted = console_strings.join('\n');
+  // console.log("FORMATTED: " + formatted);
+  text(formatted, box_x - 10, box_y + 50, box_w, box_h - 40);
+  pop();
+}
+
+function addInput(string){
+  if (console_strings.length == 0 || console_strings[console_strings.length - 1] != string){
+    console_strings.push(string);
+    if (console_strings.length > max_line){
+      console_strings.shift();  
+    }
+  }
+}
+
 function draw() {
-  background(255, 255, 255);
+  background(220);
+
+  //target line >> make sure translates also -> maybe put in animate function
+  // push();
+  // stroke(255,0,255,200);
+  // strokeWeight(0.5);
+  // line(0,0,0,100,-50,0);
+  // let end_coords = worldToScreen(100,-50,0);
+  // circle(100, -50, 10);
+  // pop();
   
   push();
   translate(-width / 2, -height / 2); // remember tht 2D and 3D have different origins
   drawHands();
   rotationArea();
+  pauseAnimation();
+  screenshot();
   // printLog();
+  
+  // fake console log in top right
+  consoleDisplay();
+
   pop();
 
   // orbitControl(); //change this to hand movements using rotate x, y, zoom etc.
@@ -144,14 +252,16 @@ function draw() {
   // contdd pass left and right hand positions and then calculate the distance inside check zoom, but then have both parameters for seeing if left or right is moving in the object array
 
   // console.log("should zoom: " + should_zoom);
+  right_pinch = pinch(hands[0]);
+  left_pinch = pinch(hands[1]);
 
   if(should_zoom){
     zoom_amt = zoom();
   }
-  else if (should_zoom == false && left_is_pinched == true){
+  else if (should_zoom == false && left_pinch.pinched == true && pause_animation == false){
+    addInput("LEFT PINCH : RESUME ZOOM");
     should_zoom = true;
   }
-  left_is_pinched = pinch(hands[1]);
 
   if (should_rotate){
     rotation = obj_rotation();
@@ -180,35 +290,149 @@ function draw() {
   // for (let i = 0; i < models.length; i++){
   //   console.log("models @ " + i + " : " + models[i]);
   // }
+
+
   push();
+  scale(1, 1, 1);
+  // ortho();
+  // translate(-350,0,20);
   animateOnTrack();
   pop();
 
+  if (save_canvas){
+    addInput("IMAGE SAVED");
+    saveCanvas('sketch', 'png');
+    save_canvas = false;
+    screenshot_saved = true;
+  }
+
+  pop();
+}
+
+function screenshot(){
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  noFill();
+
+  let box_x = width / 10;
+  let box_y = height * 3 / 4;
+  let box_w = width / 10;
+  let box_h = width / 10;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  push();
+  fill(255,0,255);
+  textSize(12);
+  textAlign(LEFT, CENTER);
+  text("SCREENSHOT", box_x, box_y - box_h / 2 - 15, box_w, box_h);
   pop();
 
+  // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
+  if (hands.length > 1 && hands[1].handedness == "Left"){
+    let thumb = hands[1].thumb_tip;
+    let index = hands[1].index_finger_tip;
+    push();
+    translate(width / 2, height / 2); // remember tht 2D and 3D have different origins
+    let left_pinched = pinch(hands[1]).pinched;
+    pop();
+    if (contains(thumb.x, thumb.y, box_x, box_y, box_w, box_h) == true && contains(index.x, index.y, box_x, box_y, box_w, box_h) == true){
+      // console.log("screenshot save: " + screenshot_saved);
+      if (screenshot_saved == false){
+        // console.log("save canvas");
+        save_canvas = true;
+      }
+      else {
+        save_canvas = false;
+      }
+    }
+  }
+  
 }
+
 
 function animateOnTrack(){
   if (hands.length > 0){
     if (hands[0].handedness == "Right"){
-      let right_is_pinch = pinch(hands[0]);
-      let track_pos = dist(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
-      console.log(track_pos);
-      stroke(255, 0, 255, 50);
-      line(hands[0].thumb_tip.x, hands[0].thumb_tip.y, hands[0].index_finger_tip.x, hands[0].index_finger_tip.y);
-
+      // console.log(track_pos); //range ~20-250 for my hand (could scale this relative to other peoples hand)
+      let track_pos = right_pinch.dist;
       models.forEach((model, index) => {
-        // let current_x = lerp(0, model.target.x,)
-        line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
+        stroke(255,0,255,255);
+        strokeWeight(0.5);
+        // line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
         //range of motion for normalized hand distance is 120 -> 670
-        let mapped_track = map(track_pos, 20, 250, 0, 1);
+        let mapped_track;
+        if (pause_animation == false){
+          mapped_track = map(track_pos, 20, 250, 0, 1);
+          // console.log("MAPPED TRACK: " + mapped_track);
+          // addInput("RIGHT PINCH : ANIMATING");
+        }
+        else{
+          mapped_track = map(paused_track_pos, 20, 250, 0, 1);
+        } 
         //add offset based on final model
         //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
         let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
+        // console.log("CURRENT_POS: " + current_pos);
+        // console.log("THIS IS MODEL: " + index + ", ORIGIN: " + model.origin + ",  TARGET: " + model.target);
         translate(current_pos.x, current_pos.y, current_pos.z);
+        noStroke();
         model.display();
 
+        now_pinch = millis();
+        previous_pinch_dists.push({ dist: track_pos, time: now_pinch });
+        if (now > 10000){ // don't start immediately -> can change this to a bool at somepoint based on hand gestures
+          // check_pinch(now_pinch); < a little buggy, see if there's alternative
+        }
+
       });
+    }
+  }
+  else{
+    console.log("two hands in view or no hands -> should repeat");
+    displayModels();
+  }
+}
+
+function pauseAnimation(){
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  noFill();
+
+  let box_x = width / 5;
+  let box_y = height / 3;
+  let box_w = width / 4;
+  let box_h = width / 4;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  push();
+  fill(255,0,255);
+  textSize(16);
+  textAlign(LEFT, CENTER);
+  text("PAUSE ROTATION : PINCH LEFT HAND", box_x, box_y - box_h / 2 - 15, box_w, box_h);
+  pop();
+
+  // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
+  if (hands.length > 1 && hands[1].handedness == "Left"){
+    let center = palmPoint(hands[1]);
+    push();
+    translate(width / 2, height / 2); // remember tht 2D and 3D have different origins
+    let left_pinched = pinch(hands[1]).pinched;
+    pop();
+    if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true){
+      if (left_pinched == true){
+        pause_animation = true;
+        addInput("LEFT PINCH : PAUSE ANIMATION");
+        console.log("pinch in zone -> pause animation");
+        paused_track_pos = right_pinch.dist;
+      }
+    }
+    else{
+      if (pause_animation == true && left_pinched == true){
+        addInput("LEFT PINCH : RESUME ANIMATION");
+        pause_animation = false;
+      }
     }
   }
 }
@@ -220,36 +444,29 @@ function rotationArea(){
 
   let box_x = width * 3 / 5;
   let box_y = height * 2 / 3;
-  let box_w = 400;
-  let box_h = 400;
+  let box_w = width / 4;
+  let box_h = width / 4;
 
   rect(box_x, box_y, box_w, box_h);
 
+  push();
+  fill(255,0,255);
+  textSize(16);
+  text("ROTATION ZONE : RIGHT HAND", box_x, box_y, box_w, box_h);
+  pop();
+
   if (hands.length > 0){
-    // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
-    // if (hands[0].handedness == "Left"){
-    //   rect(width/5, height * 2 / 3, 400, 400);
-    //   let center = palmPoint(hands[0]);
-    //   if (contains(center.x, center.y, width/5, height * 2 / 3, 400, 400) == true){
-    //     should_rotate = true;
-    //   }
-    //   else {
-    //     should_rotate = false;
-    //   }
-    // }
     // not knowing handedness is messing it up ^ not enough confidence
     if (hands[0].handedness == "Right"){
       let center = palmPoint(hands[0]);
       if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true ){
         should_rotate = true;
+        // addInput("RIGHT IN ZONE : ROTATING");
       }
       else {
+        // addInput("EXIT ZONE : STOPPING ROTATE");
         should_rotate = false;
       }
-    }
-    else{
-      console.log("no hand in view");
-      should_rotate = false;
     }
   }
 
@@ -269,7 +486,7 @@ function contains(x, y, box_x, box_y, box_w, box_h){
 
 function pinch(hand){
   if (hand){
-    let index_finger =  hand.index_finger_tip;
+    let index_finger = hand.index_finger_tip;
     let thumb = hand.thumb_tip;
 
     let point_x = (index_finger.x + thumb.x) / 2;
@@ -283,13 +500,13 @@ function pinch(hand){
     pop();
 
     if(pinch < 30){
-      return true;
+      return { pinched: true, dist: pinch };
     }
     else{
-      return false;
+      return { pinched: false, dist: pinch };
     }
   }
-  return null;
+  return { pinched: false, dist: null };
 }
 
 function obj_rotation(){
@@ -367,17 +584,17 @@ function zoom(){
     // if (mapped_zoom < 120){
     //   mapped_zoom = 120;
     // }
-    let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 700); //for affecting object -> clamp will change
+    let mapped_zoom = map(zoom_amt, 1.5, 3.5, 120, 650); //for affecting object -> clamp will change
     // console.log("ZOOM AMT: " + zoom_amt);
     // console.log("MAPPED ZOOM: " + mapped_zoom);
-    if (mapped_zoom > 670){
-      mapped_zoom = 670;
+    if (mapped_zoom > 600){
+      mapped_zoom = 600;
     }
     else if (mapped_zoom < 120){
       mapped_zoom = 120;
     }
     lerp_zoom = lerp(lerp_zoom, mapped_zoom, 0.10);
-    console.log("LERP ZOOM : " + lerp_zoom);
+    // console.log("LERP ZOOM : " + lerp_zoom);
     
     // NO LONGER AFFECTING CAMERA ONLY OBJECT
     // cam_1.setPosition(0, 0, lerp_zoom);
@@ -425,7 +642,7 @@ function hand_distance(){
     if (now > 10000){ // don't start immediately -> can change this to a bool at somepoint based on hand gestures
       check_zoom(now);
     }
-    console.log("---------HAND DISTANCE: " + hand_distance);
+    // console.log("---------HAND DISTANCE: " + hand_distance);
 
     lerp_dist = lerp(lerp_dist, hand_distance, 0.1);
     return lerp_dist;
@@ -450,6 +667,7 @@ function check_zoom(now){
       last_check = now;
       previous_dists = [];
       should_zoom = false;
+      addInput("NO MOVEMENT : STOPPING ZOOM");
       console.log("no movement detected -> no zoom");
     }
     else {
@@ -520,7 +738,8 @@ function controlSpecs(hand){
 }
 
 function mousePressed(){
-  noLoop();
+  screenshot_saved = false;
+  // noLoop();
 }
 
 function windowResized() {
@@ -593,4 +812,68 @@ In draw -> based on the hand information
       0, 0, 0, 1
     );
   }
+
+
+frame buffer -> in draw
+  clear();
+
+  image(buffer, 0, 0);
+
+  push();
+  drawingContext.disable(drawingContext.DEPTH_TEST);
+  blendMode(DIFFERENCE);
+
+  noStroke();
+  fill(255);
+
+  rect(200,200,1000,20);
+  rect(0,-10,300,100);
+  // drawingContext.enable(drawingContext.DEPTH_TEST);
+
+  blendMode(BLEND);
+  drawingContext.enable(drawingContext.DEPTH_TEST);
+  pop();
+
+
+in class component new constructor > for input text via text box tool
+  constructor(origin, target, char, geometry, texture, speed, max_size) {
+    this.origin = origin;
+    this.target = target;
+    this.char = char;
+    this.geometry = geometry;
+    this.texture = texture;
+    this.speed = speed;
+    this.max_size = max_size;
+  }
+if time text input -> 3D string
+function makeGeometry(string){
+  let string_geo = font.textToModel("string", )
+
+}
+
+function check_pinch(now_p){
+  // console.log("PREVIOUS DISTANCES: " + previous_dists);
+  previous_pinch_dists = previous_pinch_dists.filter(i => now_p - i.time <= time_period);
+  // console.log("PREVIOUS DISTANCES AFTER MAPPING: " + previous_pinch_dists);
+  if (previous_pinch_dists.length > 5) {
+    let distances_list = previous_pinch_dists.map(i => i.dist);
+    let min_dist = min(distances_list);
+    let max_dist = max(distances_list);
+    let range = max_dist - min_dist;
+    console.log("THIS IS THE RANGE OF THE MOVEMENT: " + range);
+    console.log("THIS IS NOW: " + now);
+    console.log("THIS IS LAST_CHECK: " + last_check);
+    if (range < pinch_threshold && now_p - last_pinch_check > cooldown){
+
+      last_pinch_check = now_p;
+      previous_pinch_dists = [];
+      should_animate = false;
+      console.log("no pinch movement detected -> stopping animation");
+    }
+    else {
+      should_animate = true;
+    }
+  }
+}
+
 */
