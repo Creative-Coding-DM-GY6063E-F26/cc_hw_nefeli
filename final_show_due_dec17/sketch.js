@@ -45,9 +45,14 @@ let current_action_right = null;
 
 let buffer;
 let font;
+let body_font;
 let input_string = "meow";
 let input_arr = [];
 let model_string = [];
+let console_strings = [];
+let max_line = 10;
+let save_canvas = false;
+let screenshot_saved = false;
 
 
 
@@ -124,7 +129,8 @@ async function setup() {
   rectMode(CENTER);
   imageMode(CENTER);
 
-  font = await loadFont('fonts/blackletter.ttf');
+  font = await loadFont('fonts/doto/Doto-Black.ttf');
+  body_font = await loadFont('fonts/doto/Doto-Medium.ttf');
   textFont(font);
   textAlign(CENTER, CENTER);
   // textSize(250);
@@ -140,7 +146,7 @@ async function setup() {
     objs[i] = await loadModel('./models/puter_' + i + '.obj');
   }
 
-
+  console_strings.push("RIGHT HAND FIRST THEN LEFT");
   //move this when creating input -> prob some sort of function in signal new input, resplit, delete old
   input_arr = input_string.split("");
   // recall when the new input string is in
@@ -161,6 +167,7 @@ function modelsPopulator(){
   }
 
   console.log("MODELS: " + models);
+  addInput("MODELS LOADED");
 
   // for if i create text input if time
   // models = input_arr.map((entry, i) => new Component(, i, entries.length, range));
@@ -176,22 +183,63 @@ function displayModels(){
   pop();
 }
 
+function consoleDisplay(){
+  push();
+  noFill();
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  rectMode(CORNER);
+  let box_x = width - width / 6 - 30;
+  let box_y = height / 10 - 60;
+  let box_w = width / 6;
+  let box_h = height / 3;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  fill(255,0,255);
+  textAlign(RIGHT, TOP);
+  textFont(font);
+  text("INPUT:", box_x - 10, box_y + 10, box_w, 30);
+ 
+  textFont(body_font);
+  let formatted = console_strings.join('\n');
+  // console.log("FORMATTED: " + formatted);
+  text(formatted, box_x - 10, box_y + 50, box_w, box_h - 40);
+  pop();
+}
+
+function addInput(string){
+  if (console_strings.length == 0 || console_strings[console_strings.length - 1] != string){
+    console_strings.push(string);
+    if (console_strings.length > max_line){
+      console_strings.shift();  
+    }
+  }
+}
+
 function draw() {
   background(220);
-  push();
-  stroke(255,0,255,200);
-  strokeWeight(0.5);
-  line(0,0,0,100,-50,0);
-  let end_coords = worldToScreen(100,-50,0);
-  circle(100, -50, 10);
-  pop();
+
+  //target line >> make sure translates also -> maybe put in animate function
+  // push();
+  // stroke(255,0,255,200);
+  // strokeWeight(0.5);
+  // line(0,0,0,100,-50,0);
+  // let end_coords = worldToScreen(100,-50,0);
+  // circle(100, -50, 10);
+  // pop();
   
   push();
   translate(-width / 2, -height / 2); // remember tht 2D and 3D have different origins
   drawHands();
   rotationArea();
   pauseAnimation();
+  screenshot();
   // printLog();
+  
+  // fake console log in top right
+  consoleDisplay();
+
   pop();
 
   // orbitControl(); //change this to hand movements using rotate x, y, zoom etc.
@@ -211,6 +259,7 @@ function draw() {
     zoom_amt = zoom();
   }
   else if (should_zoom == false && left_pinch.pinched == true && pause_animation == false){
+    addInput("LEFT PINCH : RESUME ZOOM");
     should_zoom = true;
   }
 
@@ -250,8 +299,55 @@ function draw() {
   animateOnTrack();
   pop();
 
+  if (save_canvas){
+    addInput("IMAGE SAVED");
+    saveCanvas('sketch', 'png');
+    save_canvas = false;
+    screenshot_saved = true;
+  }
+
+  pop();
+}
+
+function screenshot(){
+  stroke(255,0,255);
+  strokeWeight(0.6);
+  noFill();
+
+  let box_x = width / 10;
+  let box_y = height * 3 / 4;
+  let box_w = width / 10;
+  let box_h = width / 10;
+
+  rect(box_x, box_y, box_w, box_h);
+
+  push();
+  fill(255,0,255);
+  textSize(12);
+  textAlign(LEFT, CENTER);
+  text("SCREENSHOT", box_x, box_y - box_h / 2 - 15, box_w, box_h);
   pop();
 
+  // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
+  if (hands.length > 1 && hands[1].handedness == "Left"){
+    let thumb = hands[1].thumb_tip;
+    let index = hands[1].index_finger_tip;
+    push();
+    translate(width / 2, height / 2); // remember tht 2D and 3D have different origins
+    let left_pinched = pinch(hands[1]).pinched;
+    pop();
+    if (contains(thumb.x, thumb.y, box_x, box_y, box_w, box_h) == true && contains(index.x, index.y, box_x, box_y, box_w, box_h) == true){
+      // console.log("screenshot save: " + screenshot_saved);
+      if (screenshot_saved == false){
+        // console.log("save canvas");
+        save_canvas = true;
+      }
+      else {
+        save_canvas = false;
+      }
+    }
+  }
+  
 }
 
 
@@ -269,6 +365,7 @@ function animateOnTrack(){
         if (pause_animation == false){
           mapped_track = map(track_pos, 20, 250, 0, 1);
           // console.log("MAPPED TRACK: " + mapped_track);
+          // addInput("RIGHT PINCH : ANIMATING");
         }
         else{
           mapped_track = map(paused_track_pos, 20, 250, 0, 1);
@@ -304,11 +401,17 @@ function pauseAnimation(){
 
   let box_x = width / 5;
   let box_y = height / 3;
-  let box_w = 400;
-  let box_h = 400;
+  let box_w = width / 4;
+  let box_h = width / 4;
 
-  text("pause animation : left pinch here", box_x, box_y, box_w);
   rect(box_x, box_y, box_w, box_h);
+
+  push();
+  fill(255,0,255);
+  textSize(16);
+  textAlign(LEFT, CENTER);
+  text("PAUSE ROTATION : PINCH LEFT HAND", box_x, box_y - box_h / 2 - 15, box_w, box_h);
+  pop();
 
   // console.log("hand at 0: " + hands[0] + " , handedness: " + hands[0].handedness)
   if (hands.length > 1 && hands[1].handedness == "Left"){
@@ -320,12 +423,14 @@ function pauseAnimation(){
     if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true){
       if (left_pinched == true){
         pause_animation = true;
+        addInput("LEFT PINCH : PAUSE ANIMATION");
         console.log("pinch in zone -> pause animation");
         paused_track_pos = right_pinch.dist;
       }
     }
     else{
       if (pause_animation == true && left_pinched == true){
+        addInput("LEFT PINCH : RESUME ANIMATION");
         pause_animation = false;
       }
     }
@@ -339,10 +444,16 @@ function rotationArea(){
 
   let box_x = width * 3 / 5;
   let box_y = height * 2 / 3;
-  let box_w = 400;
-  let box_h = 400;
+  let box_w = width / 4;
+  let box_h = width / 4;
 
   rect(box_x, box_y, box_w, box_h);
+
+  push();
+  fill(255,0,255);
+  textSize(16);
+  text("ROTATION ZONE : RIGHT HAND", box_x, box_y, box_w, box_h);
+  pop();
 
   if (hands.length > 0){
     // not knowing handedness is messing it up ^ not enough confidence
@@ -350,8 +461,10 @@ function rotationArea(){
       let center = palmPoint(hands[0]);
       if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true ){
         should_rotate = true;
+        // addInput("RIGHT IN ZONE : ROTATING");
       }
       else {
+        // addInput("EXIT ZONE : STOPPING ROTATE");
         should_rotate = false;
       }
     }
@@ -466,7 +579,6 @@ function hand_vectors(hand){
 function zoom(){
   let zoom_amt = normalize_var(hand_distance());
   if (zoom_amt){
-    console.log("ZOOM AMOUNT");
     //clamp it based on size of main_scene -> do this based on final object / change specs
     // let mapped_zoom = map(zoom_amt, 1.5, 4.0, 700, 120); <- for affecting camera
     // if (mapped_zoom < 120){
@@ -513,7 +625,6 @@ function normalize_var(distance){
 
 function hand_distance(){
   if (hands.length === 2){
-    console.log("TWO HANDS IN VIEW IN HAND_DIST)")
     let hand_1 = hands[0];
     let hand_2 = hands[1];
     // console.log("THIS IS HAND 1: " + hand_1);
@@ -556,6 +667,7 @@ function check_zoom(now){
       last_check = now;
       previous_dists = [];
       should_zoom = false;
+      addInput("NO MOVEMENT : STOPPING ZOOM");
       console.log("no movement detected -> no zoom");
     }
     else {
@@ -626,7 +738,8 @@ function controlSpecs(hand){
 }
 
 function mousePressed(){
-  noLoop();
+  screenshot_saved = false;
+  // noLoop();
 }
 
 function windowResized() {
