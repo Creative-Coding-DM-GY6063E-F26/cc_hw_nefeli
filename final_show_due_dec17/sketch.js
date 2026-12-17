@@ -48,6 +48,9 @@ let font;
 let input_string = "meow";
 let input_arr = [];
 let model_string = [];
+
+
+
 /*
 TO DO:
 UI biz
@@ -73,11 +76,11 @@ UI biz
 */
 
 class Component{
-  constructor(geometry, origin, target, char, speed, max_size, texture) {
+  constructor(geometry, origin, target, direction, speed, max_size, texture) {
     this.geometry = geometry;
     this.origin = origin;
     this.target = target;
-    this.char = char;
+    this.direction = direction;
     this.speed = speed;
     this.max_size = max_size;
     this.texture = texture;
@@ -134,8 +137,9 @@ async function setup() {
   end_position = createVector(100, 200, 150);
 
   for (let i = 0; i < 9; i++){
-    objs[i] = await loadModel('./models/puter_' + i + ".obj");
+    objs[i] = await loadModel('./models/puter_' + i + '.obj');
   }
+
 
   //move this when creating input -> prob some sort of function in signal new input, resplit, delete old
   input_arr = input_string.split("");
@@ -149,15 +153,19 @@ function modelsPopulator(){
   //test -> no texture yet
 
   // dont do for each, can't customize the target vector unless weird math or already stored in the class
-  models.push(new Component((objs[0]), createVector(0,0,0), createVector(-10,-40,0)));
-  models.push(new Component((objs[1]), createVector(0,0,0), createVector(-10,-40,0)));
-  models.push(new Component((objs[2]), createVector(0,0,0), createVector(-10,-40,0)));
-  models.push(new Component((objs[3]), createVector(0,0,0), createVector(0,0,0)));
-  models.push(new Component((objs[4]), createVector(0,0,0), createVector(0,0,0))); //middle stays stagnant
-  // models.push(new Component((objs[5]), createVector(0,0,0), createVector(0,0,0)));
-  // models.push(new Component((objs[6]), createVector(0,0,0), createVector(0,0,0)));
-  // models.push(new Component((objs[7]), createVector(0,0,0), createVector(0,0,0)));
-  // models.push(new Component((objs[8]), createVector(0,0,0), createVector(0,0,0)));
+  // need to create 2 arrays -> one for model movement up, one for model movement down -> direction things ?
+
+  models.push(new Component((objs[4]), createVector(0,0,0), createVector(0,0,0), 1));
+  models.push(new Component((objs[3]), createVector(0,0,0), createVector(-10,-10,0), 1));
+  models.push(new Component((objs[5]), createVector(0,0,0), createVector(10,-10,0), -1));
+  models.push(new Component((objs[2]), createVector(0,0,0), createVector(-10,-20,0), 1));
+  models.push(new Component((objs[6]), createVector(0,0,0), createVector(10,-20,0), -1));
+  models.push(new Component((objs[1]), createVector(0,0,0), createVector(-10,-40,0), 1));
+  models.push(new Component((objs[7]), createVector(0,0,0), createVector(10,-40,0), -1));
+  models.push(new Component((objs[0]), createVector(0,0,0), createVector(-10,-50,0), 1));
+  models.push(new Component((objs[8]), createVector(0,0,0), createVector(-10,-50,0), -1));
+
+  console.log("MODELS: " + models);
 
   // for if i create text input if time
   // models = input_arr.map((entry, i) => new Component(, i, entries.length, range));
@@ -246,13 +254,18 @@ function animateOnTrack(){
         let mapped_track;
         if (pause_animation == false){
           mapped_track = map(track_pos, 20, 250, 0, 1);
+          // console.log("MAPPED TRACK: " + mapped_track);
         }
         else{
           mapped_track = map(paused_track_pos, 20, 250, 0, 1);
         } 
         //add offset based on final model
         //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
+        mapped_track *= model.direction;
         let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
+        
+        console.log("CURRENT_POS: " + current_pos);
+        // console.log("THIS IS MODEL: " + index + ", ORIGIN: " + model.origin + ",  TARGET: " + model.target);
         translate(current_pos.x, current_pos.y, current_pos.z);
         noStroke();
         model.display();
