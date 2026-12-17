@@ -21,6 +21,7 @@ let lerp_zoom = 500;
 
 let should_animate = true;
 let pause_animation = false;
+let paused_track_pos;
 
 let now;
 let now_pinch;
@@ -43,6 +44,10 @@ let current_action_left = null;
 let current_action_right = null;
 
 let buffer;
+let font;
+let input_string = "meow";
+let input_arr = [];
+let model_string = [];
 /*
 TO DO:
 UI biz
@@ -63,14 +68,16 @@ UI biz
 >> slerp > use for instantiating new cameras for multiple camera movement
 
 > if time:
+>> make letter input thing instead of 3D model, some things already setup with textToModel
 >> scale hand movements (maps + pinches) relative to a hand size i.e take in the approximate hand size and scale those up globally accordingly
 */
 
 class Component{
-  constructor(geometry, origin, target, speed, max_size, texture) {
+  constructor(geometry, origin, target, char, speed, max_size, texture) {
     this.geometry = geometry;
     this.origin = origin;
     this.target = target;
+    this.char = char;
     this.speed = speed;
     this.max_size = max_size;
     this.texture = texture;
@@ -114,6 +121,10 @@ async function setup() {
   rectMode(CENTER);
   imageMode(CENTER);
 
+  font = await loadFont('fonts/blackletter.ttf');
+  textFont(font);
+  // textSize(250);
+
   //create graphics vs frame buffer > quicker ?
   // inverse = createGraphics(200, 200);  
   // buffer = createFramebuffer();
@@ -121,10 +132,15 @@ async function setup() {
   start_position = createVector(0, 0, 0);
   end_position = createVector(100, 200, 150);
 
-  objs[0] = await loadModel('./models/ico_0.obj');
-  objs[1] = await loadModel('./models/ico_1.obj');
-  objs[2] = await loadModel('./models/ico_2.obj');
+  objs[0] = await loadModel('./models/puter_0.obj');
+  objs[1] = await loadModel('./models/puter_1.obj');
+  objs[2] = await loadModel('./models/puter_2.obj');
+  objs[3] = await loadModel('./models/puter_3.obj');
+  objs[4] = await loadModel('./models/puter_4.obj');
 
+  //move this when creating input -> prob some sort of function in signal new input, resplit, delete old
+  input_arr = input_string.split("");
+  // recall when the new input string is in
   modelsPopulator();
 }
 
@@ -135,8 +151,14 @@ function modelsPopulator(){
 
   // dont do for each, can't customize the target vector unless weird math or already stored in the class
   models.push(new Component((objs[0]), createVector(0,0,0), createVector(0,0,0)));
-  models.push(new Component((objs[1]), createVector(0,0,0), createVector(50,50,50)));
-  models.push(new Component((objs[2]), createVector(0,0,0), createVector(50,50,50)));
+  models.push(new Component((objs[1]), createVector(0,0,0), createVector(-10,-20,0)));
+  models.push(new Component((objs[2]), createVector(0,0,0), createVector(-10,-20,0)));
+  models.push(new Component((objs[3]), createVector(0,0,0), createVector(-10,-17,0)));
+  models.push(new Component((objs[4]), createVector(0,0,0), createVector(-10,-18,0)));
+
+  // for if i create text input if time
+  // models = input_arr.map((entry, i) => new Component(, i, entries.length, range));
+
 
 }
 
@@ -199,11 +221,11 @@ function draw() {
   //   console.log("models @ " + i + " : " + models[i]);
   // }
   push();
+  scale(-1, 1, 1);
   animateOnTrack();
   pop();
 
   pop();
-
 
 }
 
@@ -217,13 +239,16 @@ function animateOnTrack(){
         // let current_x = lerp(0, model.target.x,)
         line(model.origin.x, model.origin.y, model.origin.z, model.target.x, model.target.y, model.target.z);
         //range of motion for normalized hand distance is 120 -> 670
-        let mapped_track = map(track_pos, 20, 250, 0, 1);
+        let mapped_track;
+        if (pause_animation == false){
+          mapped_track = map(track_pos, 20, 250, 0, 1);
+        }
+        else{
+          mapped_track = map(paused_track_pos, 20, 250, 0, 1);
+        } 
         //add offset based on final model
         //constrain offset + mapped_track so it can't exceed 0, 1 -> or manually calculate in the target vectors of each obj
-        let current_pos;
-        if (pause_animation == false){
-          current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
-        }
+        let current_pos = p5.Vector.lerp(model.origin, model.target, mapped_track);
         translate(current_pos.x, current_pos.y, current_pos.z);
         model.display();
 
@@ -258,18 +283,19 @@ function pauseAnimation(){
     let left_pinched = pinch(hands[1]).pinched;
     pop();
     if (contains(center.x, center.y, box_x, box_y, box_w, box_h) == true){
-      console.log("DHFBSOENFOSNGOSGNV");
       if (left_pinched == true){
         pause_animation = true;
-        console.log("sdfiughoagnoaingioang");
+        console.log("pinch in zone -> pause animation");
+        paused_track_pos = right_pinch.dist;
       }
     }
-    else {
-      pause_animation = false;
+    else{
+      if (pause_animation == true && left_pinched == true){
+        pause_animation = false;
+      }
     }
   }
 }
-
 
 function check_pinch(now_p){
   // console.log("PREVIOUS DISTANCES: " + previous_dists);
@@ -318,10 +344,6 @@ function rotationArea(){
       else {
         should_rotate = false;
       }
-    }
-    else{
-      console.log("no hand in view");
-      should_rotate = false;
     }
   }
 
@@ -687,5 +709,21 @@ frame buffer -> in draw
   drawingContext.enable(drawingContext.DEPTH_TEST);
   pop();
 
+
+in class component new constructor > for input text via text box tool
+  constructor(origin, target, char, geometry, texture, speed, max_size) {
+    this.origin = origin;
+    this.target = target;
+    this.char = char;
+    this.geometry = geometry;
+    this.texture = texture;
+    this.speed = speed;
+    this.max_size = max_size;
+  }
+if time text input -> 3D string
+function makeGeometry(string){
+  let string_geo = font.textToModel("string", )
+
+}
 
 */
