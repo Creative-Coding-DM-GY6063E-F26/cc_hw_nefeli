@@ -5,6 +5,7 @@ let connections;
 
 let models = [];
 let objs = [];
+let bg;
 
 let should_rotate = false;
 let rotation = 0;
@@ -135,6 +136,7 @@ async function setup() {
   textAlign(CENTER, CENTER);
   // textSize(250);
 
+  bg = await loadImage('./img/background_sketch.png')
   //create graphics vs frame buffer > quicker ?
   // inverse = createGraphics(200, 200);  
   // buffer = createFramebuffer();
@@ -228,6 +230,8 @@ function draw() {
   // let end_coords = worldToScreen(100,-50,0);
   // circle(100, -50, 10);
   // pop();
+    image(bg, 0,0);
+
   
   push();
   translate(-width / 2, -height / 2); // remember tht 2D and 3D have different origins
