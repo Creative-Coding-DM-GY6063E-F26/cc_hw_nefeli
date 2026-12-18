@@ -230,7 +230,7 @@ function draw() {
   // let end_coords = worldToScreen(100,-50,0);
   // circle(100, -50, 10);
   // pop();
-    image(bg, 0,0);
+  image(bg, 0,0);
 
   
   push();
